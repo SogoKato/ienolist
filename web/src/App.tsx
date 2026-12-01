@@ -1,8 +1,10 @@
 import { Redirect, Route, Switch, useLocation, useSearch } from "wouter";
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "./api";
+import { useScrollToTop } from "./nav";
 import { Assistants } from "./pages/Assistants";
 import { Authorize } from "./pages/Authorize";
+import { Help } from "./pages/Help";
 import { Join } from "./pages/Join";
 import { Lists } from "./pages/Lists";
 import { Login } from "./pages/Login";
@@ -30,6 +32,7 @@ function Private({ children }: { children: ReactNode }) {
 }
 
 export function App() {
+  useScrollToTop();
   return (
     <SessionProvider>
       <Switch>
@@ -49,6 +52,11 @@ export function App() {
         <Route path="/assistants">
           <Private>
             <Assistants />
+          </Private>
+        </Route>
+        <Route path="/help">
+          <Private>
+            <Help />
           </Private>
         </Route>
         <Route path="/recipes">

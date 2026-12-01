@@ -296,6 +296,16 @@ test("a client the person allowed to read only cannot write, though it asked for
 
 // --- what a person has connected ---------------------------------------------------------------------------
 
+test("connecting an assistant ticks its step on the はじめに card, and disconnecting it unticks it", async () => {
+  const browser = await signedIn();
+  assert.equal((await (await browser.get("/api/onboarding")).json()).assistantConnected, false);
+  await connect(browser);
+  assert.equal((await (await browser.get("/api/onboarding")).json()).assistantConnected, true);
+  const [connection] = (await (await browser.get("/api/connections")).json()).connections;
+  assert.equal((await browser.delete(`/api/connections/${connection.id}`)).status, 204);
+  assert.equal((await (await browser.get("/api/onboarding")).json()).assistantConnected, false);
+});
+
 test("connections can be listed and disconnected, which cuts the client off", async () => {
   const browser = await signedIn();
   const { tokens } = await connect(browser);

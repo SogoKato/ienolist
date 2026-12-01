@@ -5,6 +5,7 @@ import { accessLabel, api, type Connection, type Member, type Passkey } from "..
 import { describeError, guessDeviceName, registerPasskey } from "../passkeys";
 import { useSession } from "../session";
 import { ErrorText, formatDate, Page } from "../ui";
+import { InviteLink, makeLink, SendLink, type MadeLink } from "../welcome";
 
 export function Settings() {
   const { state, setMe } = useSession();
@@ -30,8 +31,8 @@ export function Settings() {
       </p>
       <ErrorText>{error}</ErrorText>
       <Connections onError={setError} />
-      <Passkeys onError={setError} />
-      <Members admin={me.user.role === "admin"} selfId={me.user.id} onError={setError} />
+      <Passkeys admin={me.user.role === "admin"} onError={setError} />
+      <Members admin={me.user.role === "admin"} selfId={me.user.id} householdName={me.household.name} onError={setError} />
       <section>
         <button onClick={logout}>ログアウト</button>
       </section>
@@ -84,7 +85,7 @@ function Connections({ onError }: { onError(message: string): void }) {
   );
 }
 
-function Passkeys({ onError }: { onError(message: string): void }) {
+function Passkeys({ admin, onError }: { admin: boolean; onError(message: string): void }) {
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [deviceName, setDeviceName] = useState(guessDeviceName());
   const load = useCallback(() => api.get<{ passkeys: Passkey[] }>("/api/passkeys").then((r) => setPasskeys(r.passkeys), (e) => onError(describeError(e))), [onError]);
@@ -120,6 +121,8 @@ function Passkeys({ onError }: { onError(message: string): void }) {
           </li>
         ))}
       </ul>
+      {/* Only the admin can make the links that let people back in, so nobody can make one for them. */}
+      {admin && passkeys?.length === 1 && <p className="muted">パスキーが 1 つだけです。使えなくなると、管理者として入れなくなります。別の端末にも追加しておくと安心です。</p>}
       <form
         className="add"
         onSubmit={async (event) => {
@@ -140,19 +143,19 @@ function Passkeys({ onError }: { onError(message: string): void }) {
   );
 }
 
-function Members({ admin, selfId, onError }: { admin: boolean; selfId: string; onError(message: string): void }) {
+function Members({ admin, selfId, householdName, onError }: { admin: boolean; selfId: string; householdName: string; onError(message: string): void }) {
   const [members, setMembers] = useState<Member[] | null>(null);
-  const [link, setLink] = useState<{ url: string; expiresAt: number; forName: string | null } | null>(null);
+  // A link for a member who has lost their passkeys, to make a new one.
+  const [relink, setRelink] = useState<(MadeLink & { name: string }) | null>(null);
 
   useEffect(() => {
     api.get<{ members: Member[] }>("/api/members").then((r) => setMembers(r.members), (e) => onError(describeError(e)));
   }, [onError]);
 
-  async function invite(forUser?: Member) {
+  async function reEnroll(member: Member) {
     onError("");
     try {
-      const created = await api.post<{ path: string; expiresAt: number }>("/api/invites", forUser ? { forUserId: forUser.id } : {});
-      setLink({ url: `${window.location.origin}${created.path}`, expiresAt: created.expiresAt, forName: forUser?.displayName ?? null });
+      setRelink({ ...(await makeLink(member.id)), name: member.displayName });
     } catch (e) {
       onError(describeError(e));
     }
@@ -168,20 +171,18 @@ function Members({ admin, selfId, onError }: { admin: boolean; selfId: string; o
               <strong>{m.displayName}</strong>
               <span className="muted"> {m.role === "admin" ? "管理者" : "メンバー"}</span>
             </span>
-            {admin && m.id !== selfId && <button onClick={() => invite(m)}>パスキー再登録のリンク</button>}
+            {admin && m.id !== selfId && <button onClick={() => reEnroll(m)}>パスキー再登録のリンク</button>}
           </li>
         ))}
       </ul>
-      {admin && <button onClick={() => invite()}>家族を招待するリンクを作る</button>}
-      {link && (
+      {relink && (
         <div className="invite" role="status">
-          <p>
-            {link.forName ? `${link.forName} さんがパスキーを作り直すためのリンク` : "招待リンク"}です。{new Date(link.expiresAt * 1000).toLocaleDateString("ja-JP")} まで、1 回だけ使えます。相手だけに渡してください。
-          </p>
-          <input readOnly value={link.url} aria-label="リンク" onFocus={(e) => e.currentTarget.select()} />
-          <button onClick={() => navigator.clipboard?.writeText(link.url).catch(() => {})}>コピー</button>
+          <p>{relink.name} さんがパスキーを作り直すためのリンクです。本人だけに渡してください。</p>
+          <SendLink link={relink} name="再登録のリンク" text={`${householdName}のリストに入り直すためのリンクです`} />
         </div>
       )}
+      {/* The same as in the はじめに card. */}
+      {admin && <InviteLink householdName={householdName} label="家族を招待するリンクを作る" />}
     </section>
   );
 }

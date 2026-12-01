@@ -71,6 +71,14 @@ export function authRoutes(auth: AuthService, cookie: SessionCookie) {
 
   app.get("/members", user, async (c) => c.json({ members: await auth.listMembers(c.get("principal")) }));
 
+  // The "はじめに" card on the lists: what is done, and closing it for good.
+  app.get("/onboarding", user, async (c) => c.json(await auth.onboarding(c.get("principal"))));
+
+  app.post("/onboarding/dismiss", user, async (c) => {
+    await auth.dismissOnboarding(c.get("principal"));
+    return c.body(null, 204);
+  });
+
   app.get("/passkeys", user, async (c) => c.json({ passkeys: await auth.listPasskeys(c.get("principal")) }));
 
   app.post("/passkeys/options", user, async (c) => c.json(await auth.beginAddPasskey(c.get("principal"))));

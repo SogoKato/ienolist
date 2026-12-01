@@ -73,6 +73,16 @@ export function Assistants() {
           <li>つなぐときに「閲覧のみ」を選べば、見るだけで書き換えません。</li>
           <li>接続は、設定からいつでも解除できます。</li>
           <li>家族の管理や招待、パスキーには、アシスタントは触れません。</li>
+          <li>Claude や ChatGPT との会話は、家族には見えません。家族に見えるのは、リストの変更だけです。</li>
+          <li>つなぐのは、使う人だけ。それぞれが自分の Claude や ChatGPT でつなぎます。</li>
+        </ul>
+      </section>
+      <section aria-labelledby="stuck">
+        <h2 id="stuck">うまくいかないとき</h2>
+        <ul className="points">
+          <li>リストを見てくれないときは、頭に「{name}の」と付けて頼んでください。</li>
+          <li>それでも見てくれないときは、Claude や ChatGPT の設定で、「{name}」の接続がオンになっているか確かめてください。</li>
+          <li>「閲覧のみ」でつないだときは、書き換えは頼めません。設定で解除して、つなぎ直してください。</li>
         </ul>
       </section>
     </Page>

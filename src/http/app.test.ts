@@ -257,6 +257,20 @@ test("everyone in the household can see who is in it, and nobody else can", asyn
   assert.equal((await new Browser().get("/api/members")).status, 401);
 });
 
+test("the はじめに card knows when family has joined, and once closed it stays closed for that person", async () => {
+  const { browser: admin } = await setUp();
+  assert.deepEqual(await (await admin.get("/api/onboarding")).json(), { dismissed: false, familyJoined: false, assistantConnected: false });
+  const { browser: ben } = await join(await invite(admin), "Ben");
+  assert.deepEqual(await (await admin.get("/api/onboarding")).json(), { dismissed: false, familyJoined: true, assistantConnected: false });
+
+  assert.equal((await admin.post("/api/onboarding/dismiss")).status, 204);
+  assert.equal((await (await admin.get("/api/onboarding")).json()).dismissed, true);
+  // Closing it is the person's own: Ben still has his.
+  assert.equal((await (await ben.get("/api/onboarding")).json()).dismissed, false);
+  assert.equal((await new Browser().get("/api/onboarding")).status, 401);
+  assert.equal((await new Browser().post("/api/onboarding/dismiss")).status, 401);
+});
+
 test("members cannot reach the admin-only calls", async () => {
   const { browser: admin, me } = await setUp();
   const { browser: ben } = await join(await invite(admin), "Ben");

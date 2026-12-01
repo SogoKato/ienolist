@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { api, type Book, type Cook, type Recipe, type Tag } from "../api";
 import { localDate, shortDate } from "../dates";
-import { listPath, MainTop } from "../nav";
+import { LinkFromHere, listPath, MainTop } from "../nav";
 import { parseTags } from "../tags";
+import { BookIcon, ChatIcon } from "../icons";
 import { describeError } from "../passkeys";
-import { ErrorText, Page } from "../ui";
+import { Empty, ErrorText, Page } from "../ui";
 
 const cookedText = (r: Recipe) => (r.cookCount === 0 ? "まだ作っていません" : `${r.cookCount}回 ・ 最後は ${shortDate(r.lastCookedOn!)}`);
 
@@ -176,9 +177,15 @@ export function Recipes() {
       <ErrorText>{error}</ErrorText>
 
       {recipes === null && !error && <p className="muted center">読み込み中…</p>}
-      {recipes !== null && recipes.length === 0 && (
-        <p className="muted center">{query.trim() || filtered ? "見つかりませんでした。" : "まだレシピがありません。"}</p>
-      )}
+      {recipes !== null &&
+        recipes.length === 0 &&
+        (query.trim() || filtered ? (
+          <p className="muted center">見つかりませんでした。</p>
+        ) : (
+          <Empty icon={<BookIcon />} more="作ったら記録して、何をいつ作ったか振り返れます。">
+            作りたい料理の URL や、本の名前を残せます。
+          </Empty>
+        ))}
 
       <ul className="items recipe-list">
         {(recipes ?? []).map((r) => {
@@ -302,6 +309,16 @@ export function NewRecipe() {
   const [error, setError] = useState("");
   return (
     <Page title="レシピを追加" at="recipes">
+      {/* Most recipes are easier to hand to an assistant than to type in. */}
+      <p className="note-box">
+        <ChatIcon />
+        <span>
+          レシピのページの URL や、本のページの写真を Claude や ChatGPT に送って「このレシピを登録して」と頼むと、ここに入れてくれます。
+          <LinkFromHere href="/assistants" className="more">
+            ほかの例文、接続方法を見る ›
+          </LinkFromHere>
+        </span>
+      </p>
       <ErrorText>{error}</ErrorText>
       <RecipeForm
         initial={EMPTY}
@@ -418,7 +435,7 @@ export function RecipeDetail({ id }: { id: string }) {
       <section aria-label="作った記録">
         <h2>作った記録</h2>
         {cooks.length === 0 ? (
-          <p className="muted">まだ記録がありません。</p>
+          <p className="muted">作った日に「作った」を押すと、ここに残ります。一覧には、回数と最後に作った日が出ます。</p>
         ) : (
           <ul className="plain rows">
             {cooks.map((c) => (

@@ -3,7 +3,7 @@ import { useLocation } from "wouter";
 import { api, type Me } from "../api";
 import { describeError, guessDeviceName, registerPasskey } from "../passkeys";
 import { useSession } from "../session";
-import { ErrorText, Page } from "../ui";
+import { DeviceNameField, ErrorText, Page, PasskeyNote } from "../ui";
 
 type Invite = { householdName: string; recovery: boolean; displayName: string | null };
 
@@ -46,31 +46,39 @@ export function Join({ token }: { token: string }) {
   }
   if (!invite) return <p className="muted center">読み込み中…</p>;
 
-  return (
-    <Page title={invite.recovery ? "パスキーを作り直す" : `${invite.householdName} に参加`}>
-      {invite.recovery ? (
+  if (invite.recovery) {
+    return (
+      <Page title="パスキーを作り直す">
         <p>
           {invite.displayName} さんのパスキーを、この端末で作り直します。これまでのパスキーとログインは、すべて使えなくなります。
         </p>
-      ) : (
-        <p>パスキーはこの端末に保存されます。</p>
-      )}
+        <form onSubmit={submit} className="stack">
+          <DeviceNameField value={deviceName} onChange={setDeviceName} />
+          <ErrorText>{error}</ErrorText>
+          <button className="primary wide" disabled={busy}>
+            パスキーを作る
+          </button>
+        </form>
+      </Page>
+    );
+  }
+
+  return (
+    <Page title={`${invite.householdName}に参加する`} logo>
+      <p>{invite.householdName}のリストに招待されています。家族で、買い物リストと冷蔵庫にあるものを共有するアプリです。</p>
+      <PasskeyNote>ログインには、この端末の顔認証・指紋・画面ロックを使います（パスキー）。パスワードは不要です。</PasskeyNote>
       <form onSubmit={submit} className="stack">
-        {!invite.recovery && (
-          <label>
-            あなたの名前
-            <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} required autoComplete="name" />
-          </label>
-        )}
         <label>
-          この端末の名前
-          <input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} maxLength={100} />
+          あなたの名前
+          <input value={displayName} onChange={(e) => setDisplayName(e.target.value)} maxLength={100} required autoComplete="name" />
         </label>
+        <DeviceNameField value={deviceName} onChange={setDeviceName} />
         <ErrorText>{error}</ErrorText>
         <button className="primary wide" disabled={busy}>
-          パスキーを作る
+          パスキーを作って参加する
         </button>
       </form>
+      <p className="muted">このリンクは 1 回だけ使えます。</p>
     </Page>
   );
 }

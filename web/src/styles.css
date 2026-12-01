@@ -140,15 +140,19 @@ code {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* The settings gear: grey like the other icons, a full-size target whose drawing lines up with
-   the page's edge without making the header taller. */
+/* The help's ? and the settings gear: grey like the other icons, full-size targets whose
+   drawings line up with the page's edge without making the header taller. */
+.bar-icons {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  margin: -10px -10px -10px 0;
+}
 .icon-link {
   display: grid;
   place-items: center;
-  flex: none;
   width: var(--control);
   height: var(--control);
-  margin: -10px -10px -10px 0;
   border-radius: var(--radius);
   color: var(--muted);
 }
@@ -159,7 +163,7 @@ code {
 .icon-link:active {
   background: var(--fill);
 }
-/* On the settings page the gear is lit, like the current tab but in the pale peach, and closes them. */
+/* On its own page the icon is lit, like the current tab but in the pale peach, and closes it. */
 .icon-link.active {
   border-radius: 999px;
   background: var(--accent-soft);
@@ -1004,4 +1008,436 @@ a.tag:active {
 }
 .cook {
   margin-top: 28px;
+}
+
+/* --- the first pages and the はじめに card ------------------------------------------------- */
+
+/* The app's icon above the first pages a person sees (setting up, joining), with the title under it. */
+.logo {
+  display: block;
+  margin-top: calc(28px + env(safe-area-inset-top));
+  border-radius: 13px;
+  box-shadow: 0 2px 6px rgb(43 37 33 / 0.15);
+}
+.logo + .bar {
+  padding-top: 16px;
+}
+/* A fact to know before going on (what a passkey is), in the warm yellow with a key. */
+.note-box {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--radius-surface);
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+.note-box svg {
+  flex: none;
+  margin-top: 1px;
+}
+/* A way on to more, after a few words: to the help, or to what assistants can do. */
+.more {
+  font-weight: 600;
+  text-decoration: none;
+}
+.note-box .more {
+  margin-left: 4px;
+  white-space: nowrap;
+}
+label .hint {
+  display: block;
+  font-size: 0.75rem;
+}
+/* The guessed device name, a line of text with a word to change it. */
+.device-name {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.device-name button,
+.device-name button:hover:not(:disabled),
+.device-name button:active {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-ink);
+  font-size: inherit;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.welcome {
+  margin-top: 16px;
+  padding: 14px 16px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+}
+.welcome > p {
+  margin: 4px 0 8px;
+  font-size: 0.9375rem;
+}
+.welcome-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.welcome-bar h2 {
+  margin: 0;
+}
+.welcome-bar .muted {
+  flex: 1;
+}
+.welcome-bar button.icon {
+  margin: -8px -12px -8px 0;
+}
+/* What the three tabs are, for someone who has just joined. */
+.welcome dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.welcome dt {
+  font-weight: 600;
+}
+.welcome dd {
+  margin: 0;
+}
+.welcome h3 {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.welcome-steps .step {
+  border-top: 1px solid var(--line);
+}
+.welcome h3 + .welcome-steps .step:first-child {
+  border-top: 0;
+}
+.step-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  padding: 8px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+button.step-row:hover:not(:disabled),
+button.step-row:active {
+  background: none;
+}
+.step-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--line-control);
+  border-radius: 50%;
+  color: var(--accent-text);
+}
+.step-mark svg {
+  width: 14px;
+  height: 14px;
+}
+.step-row[aria-expanded="true"] .step-mark {
+  border-color: var(--accent);
+}
+.step.done .step-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.step-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.step-text strong {
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  font-weight: 600;
+}
+.step-text span {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+.step.done strong {
+  color: var(--muted);
+}
+.step-chevron {
+  color: var(--line-control);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.step-row[aria-expanded="true"] .step-chevron {
+  transform: rotate(90deg);
+}
+/* What a step needs, opened under it and lined up with its words. */
+.step-body {
+  display: grid;
+  gap: 10px;
+  padding: 0 0 14px 34px;
+  font-size: 0.875rem;
+}
+.step-body p,
+.step-body .add {
+  margin: 0;
+}
+.step-body ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+.step-body li svg {
+  vertical-align: -3px;
+}
+
+/* An empty list says what it is for. */
+.empty {
+  margin-top: 40px;
+  text-align: center;
+}
+.empty svg {
+  width: 36px;
+  height: 36px;
+  color: var(--line-control);
+  stroke-width: 1.5;
+}
+.empty p {
+  margin: 8px 0 2px;
+  font-size: 0.9375rem;
+  text-wrap: balance;
+}
+.empty p.muted {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+.empty .more {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 10px 12px;
+  font-size: 0.875rem;
+}
+
+/* --- the help ---------------------------------------------------------------------------------- */
+
+/* Its parts are rows in a card that open in place; the part for the tab it was opened from has a
+   card of its own, first. */
+.help-card {
+  margin-top: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+.help-card > * + * {
+  border-top: 1px solid var(--line);
+}
+.help-part h2 {
+  margin: 0;
+  font: inherit;
+  letter-spacing: normal;
+}
+.help-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  text-decoration: none;
+}
+.help-row:active {
+  background: var(--fill);
+}
+.help-row[aria-expanded="true"] {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.help-row[aria-expanded="true"] .step-chevron {
+  transform: rotate(90deg);
+}
+.help-body {
+  display: grid;
+  gap: 14px;
+  padding: 0 16px 16px;
+  font-size: 0.875rem;
+}
+.help-body p {
+  margin: 0;
+}
+.help-body ol {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+.help-body li svg {
+  vertical-align: -3px;
+}
+.help-points {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+/* The two lists and their done parts, round in a loop; the list the help was opened from is lit. */
+.loop {
+  display: block;
+  width: 100%;
+  max-width: 310px;
+  height: auto;
+  margin: 4px auto 0;
+}
+.loop text {
+  fill: var(--text);
+  font-size: 15px;
+  text-anchor: middle;
+}
+.loop-list rect {
+  fill: var(--surface);
+  stroke: var(--line-strong);
+}
+.loop-list.here rect {
+  fill: var(--accent);
+  stroke: var(--accent);
+}
+.loop-list.here text {
+  fill: var(--accent-text);
+  font-weight: 600;
+}
+.loop-state rect {
+  fill: var(--fill);
+}
+.loop-arrows {
+  fill: none;
+  stroke: var(--line-control);
+  stroke-width: 1.5;
+}
+.loop-head {
+  fill: var(--line-control);
+}
+.loop-label text {
+  fill: var(--muted);
+  font-size: 12px;
+}
+.loop .end {
+  text-anchor: end;
+}
+.loop .start {
+  text-anchor: start;
+}
+
+/* What to ask an assistant, on the page's own colour inside the card. */
+.asks {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.asks h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.asks li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+.asks li:last-child {
+  border-bottom: 0;
+}
+.ask {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  text-wrap: pretty;
+}
+.ask-sent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.ask-sent svg {
+  width: 14px;
+  height: 14px;
+}
+.asks button.quiet,
+.address button.quiet {
+  flex: none;
+  margin-right: -8px;
+}
+.asks .muted {
+  font-size: 0.8125rem;
+}
+.asks .more {
+  justify-self: start;
+  padding: 6px 0;
+}
+
+.trouble {
+  display: grid;
+  gap: 16px;
+}
+.trouble h3 {
+  margin: 0 0 2px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+/* The app's address, to open on a computer. */
+.address {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+.address code {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--fill);
+  font-size: 0.8125rem;
+  user-select: all;
 }

@@ -27,7 +27,7 @@ export function Login() {
 
   return (
     <Page title="ログイン">
-      <p>この端末に保存したパスキーでログインします。</p>
+      <p>パスキーでログインします。</p>
       <ErrorText>{error}</ErrorText>
       <button className="primary wide" onClick={signIn} disabled={busy}>
         パスキーでログイン

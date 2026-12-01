@@ -3,7 +3,7 @@ import { Link, useLocation } from "wouter";
 import { api, type Me } from "../api";
 import { describeError, guessDeviceName, registerPasskey } from "../passkeys";
 import { useSession } from "../session";
-import { ErrorText, Page } from "../ui";
+import { DeviceNameField, ErrorText, Page, PasskeyNote } from "../ui";
 
 export function Setup() {
   const { setMe } = useSession();
@@ -45,8 +45,9 @@ export function Setup() {
   }
 
   return (
-    <Page title="最初のセットアップ">
-      <p>あなたが、この家の管理者になります。パスキーはこの端末に保存されます。</p>
+    <Page title="最初のセットアップ" logo>
+      <p>家のリストの設定を始めます。あなたがこの家の管理者になり、あとから家族を招待できます。</p>
+      <PasskeyNote>ログインには、この端末の顔認証・指紋・画面ロックを使います（パスキー）。パスワードは不要です。</PasskeyNote>
       <form onSubmit={submit} className="stack">
         <label>
           あなたの名前
@@ -54,18 +55,18 @@ export function Setup() {
         </label>
         <label>
           家の名前
-          <input value={householdName} onChange={(e) => setHouseholdName(e.target.value)} maxLength={100} required placeholder="例: 我が家" />
+          <input value={householdName} onChange={(e) => setHouseholdName(e.target.value)} maxLength={100} required placeholder="例: おうち" />
         </label>
         {status?.needsSetupToken && (
           <label>
-            セットアップ用トークン
+            <span>
+              あいことば
+              <span className="hint">デプロイのときに決めたセットアップ用トークンです</span>
+            </span>
             <input value={setupToken} onChange={(e) => setSetupToken(e.target.value)} type="password" required autoComplete="off" />
           </label>
         )}
-        <label>
-          この端末の名前
-          <input value={deviceName} onChange={(e) => setDeviceName(e.target.value)} maxLength={100} />
-        </label>
+        <DeviceNameField value={deviceName} onChange={setDeviceName} />
         <ErrorText>{error}</ErrorText>
         <button className="primary wide" disabled={busy}>
           パスキーを作って始める

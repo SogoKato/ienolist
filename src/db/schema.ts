@@ -44,6 +44,8 @@ export const memberships = sqliteTable(
     userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
     role: text("role", { enum: ROLES }).notNull(),
     createdAt: integer("created_at").notNull(),
+    // When the person closed the "はじめに" card on the lists; it stays closed on every device.
+    onboardingDismissedAt: integer("onboarding_dismissed_at"),
   },
   (t) => [
     primaryKey({ columns: [t.householdId, t.userId] }),

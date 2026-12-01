@@ -59,6 +59,7 @@ test("a signed-in page load is one lookup for who you are and one for the data",
   assert.equal(await cost(() => person.get("/api/items")), 2);
   assert.equal(await cost(() => person.get("/api/members")), 2);
   assert.equal(await cost(() => person.get("/api/connections")), 2);
+  assert.equal(await cost(() => person.get("/api/onboarding")), 2);
   assert.equal(await cost(() => person.get("/api/passkeys")), 2);
   assert.equal(await cost(() => person.get("/api/events")), 2);
   assert.equal(await cost(() => person.get("/api/recipes")), 2);

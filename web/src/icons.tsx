@@ -25,12 +25,88 @@ export const GearIcon = () => (
   </svg>
 );
 
+// A question mark in a circle: the way to the help, next to the gear.
+export const HelpIcon = () => (
+  <svg {...icon}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4" />
+    <path d="M12 17h.01" />
+  </svg>
+);
+
+// A speech bubble: something to ask an assistant.
+export const ChatIcon = () => (
+  <svg {...icon}>
+    <path d="M4 5h16v11H9l-5 4z" />
+  </svg>
+);
+
 // A picture: a frame with a hill and the sun.
 export const PhotoIcon = () => (
   <svg {...icon}>
     <rect x="3" y="5" width="18" height="14" rx="2" />
     <circle cx="8.5" cy="10" r="1.5" />
     <path d="M21 16l-5-5-8 8" />
+  </svg>
+);
+
+// A key: what a passkey is, for people who have not met one.
+export const KeyIcon = () => (
+  <svg {...icon}>
+    <circle cx="8" cy="12" r="4" />
+    <path d="M12 12h9M18 12v3M21 12v2.5" />
+  </svg>
+);
+
+export const CloseIcon = () => (
+  <svg {...icon}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+// A step that is done.
+export const CheckIcon = () => (
+  <svg {...icon} strokeWidth={2.5}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+
+// Safari's share button, drawn small inside a sentence that says to press it.
+export const ShareIcon = () => (
+  <svg {...icon} width={16} height={16}>
+    <path d="M8 9H5.5v11h13V9H16" />
+    <path d="M12 3v11" />
+    <path d="M8.5 6.5L12 3l3.5 3.5" />
+  </svg>
+);
+
+// Safari's page menu button, at the left end of the address field in the compact layout.
+export const PageMenuIcon = () => (
+  <svg {...icon} width={16} height={16}>
+    <path d="M5 6h6M5 11h14M5 16h10" />
+  </svg>
+);
+
+// What each empty list is for: a cart, a fridge, an open book.
+export const CartIcon = () => (
+  <svg {...icon}>
+    <path d="M3 4h3l2.4 11h10.2l2-8H7" />
+    <circle cx="10" cy="19" r="1.5" />
+    <circle cx="17" cy="19" r="1.5" />
+  </svg>
+);
+
+export const FridgeIcon = () => (
+  <svg {...icon}>
+    <rect x="6" y="2.5" width="12" height="19" rx="2.5" />
+    <path d="M6 9.5h12M9 5.5v2M9 12v3" />
+  </svg>
+);
+
+export const BookIcon = () => (
+  <svg {...icon}>
+    <path d="M4 5.5c2.5-1.5 5.5-1.5 8 0v14c-2.5-1.5-5.5-1.5-8 0z" />
+    <path d="M12 5.5c2.5-1.5 5.5-1.5 8 0v14c-2.5-1.5-5.5-1.5-8 0" />
   </svg>
 );
 

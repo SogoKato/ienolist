@@ -49,6 +49,66 @@ test("the first visitor is sent to set the app up, and ends up signed in with a 
   await expect(aki).toHaveURL(/\/$/);
 });
 
+test("the lists start with what to do first, and the invite link is made right there", async () => {
+  const welcome = aki.getByRole("region", { name: "はじめに" });
+  await expect(welcome.getByText("家のリストができました。セットアップを続けましょう。")).toBeVisible();
+  // On a computer there is no home screen to add the app to, so that step is left out.
+  await expect(welcome.getByText("あと 2 つ")).toBeVisible();
+  await expect(welcome.getByRole("button", { name: /ホーム画面に追加する/ })).toHaveCount(0);
+  await expect(aki.getByText("買うものを入れておくと、家族みんなが見られます。")).toBeVisible();
+
+  await welcome.getByRole("button", { name: /家族を招待する/ }).click();
+  await welcome.getByRole("button", { name: "招待リンクを作る" }).click();
+  await expect(welcome.getByLabel("招待リンク")).toHaveValue(/\/join\/[A-Za-z0-9_-]+$/);
+  await expect(welcome.getByText(/まで、1 回だけ使えます。/)).toBeVisible();
+});
+
+test("the help opens at the part for the page it was opened from, and closes back there", async () => {
+  // From the empty fridge, by its link: how the lists work comes first and open.
+  await aki.getByRole("tab", { name: /冷蔵庫/ }).click();
+  await aki.getByRole("link", { name: "使い方を見る ›" }).click();
+  await expect(aki).toHaveURL(/\/help$/);
+  await expect(aki.getByRole("button", { name: "リストの使い方" })).toHaveAttribute("aria-expanded", "true");
+  await expect(aki.getByRole("img", { name: /^買い物でチェックすると/ })).toBeVisible();
+  await expect(aki.getByText("「買ったものを冷蔵庫に入れて」")).toBeVisible();
+  await expect(aki.getByRole("button", { name: "レシピの使い方" })).toHaveAttribute("aria-expanded", "false");
+  // On a computer there is no home screen to add the app to.
+  await expect(aki.getByRole("button", { name: "ホーム画面に追加する" })).toHaveCount(0);
+  await aki.getByRole("link", { name: "使い方を閉じる" }).click();
+  await expect(aki).toHaveURL(/\/\?list=fridge$/);
+
+  // From the recipes, by the ?: how the recipes work, and what to ask, with a way on to connecting.
+  await aki.getByRole("tab", { name: "レシピ" }).click();
+  await aki.getByRole("link", { name: "使い方", exact: true }).click();
+  await expect(aki.getByRole("button", { name: "レシピの使い方" })).toHaveAttribute("aria-expanded", "true");
+  await expect(aki.getByRole("button", { name: "リストの使い方" })).toHaveAttribute("aria-expanded", "false");
+  // The page it leads to starts at its top, however far down the help was; back on the help, it
+  // is where it was left.
+  await aki.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const down = await aki.evaluate(() => window.scrollY);
+  expect(down).toBeGreaterThan(0);
+  await aki.getByRole("link", { name: "ほかの例文、接続方法を見る ›" }).click();
+  await expect(aki.getByRole("heading", { name: "こんなふうに頼めます" })).toBeVisible();
+  expect(await aki.evaluate(() => window.scrollY)).toBe(0);
+  await aki.goBack();
+  await expect.poll(() => aki.evaluate(() => window.scrollY)).toBe(down);
+  await aki.getByRole("link", { name: "使い方を閉じる" }).click();
+  await expect(aki).toHaveURL(/\/recipes$/);
+
+  // From the settings, everything starts closed.
+  await aki.getByRole("link", { name: "設定" }).click();
+  await aki.getByRole("link", { name: "使い方", exact: true }).click();
+  await expect(aki.getByRole("button", { name: "リストの使い方" })).toHaveAttribute("aria-expanded", "false");
+  await expect(aki.getByRole("button", { name: "レシピの使い方" })).toHaveAttribute("aria-expanded", "false");
+  await aki.getByRole("button", { name: "困ったとき" }).click();
+  await expect(aki.getByText("http://localhost:18787", { exact: true })).toBeVisible();
+  await aki.getByRole("link", { name: "使い方を閉じる" }).click();
+  await expect(aki.getByRole("heading", { name: "パスキー" })).toBeVisible();
+  await aki.getByRole("link", { name: "設定を閉じる" }).click();
+  await aki.getByRole("tab", { name: /買い物/ }).click();
+  await expect(aki).toHaveURL(/\/$/);
+});
+
 test("items can be added, ticked off and moved to the fridge, and they stay after a reload", async () => {
   await addItem(aki, "買うものを追加", "牛乳");
   await addItem(aki, "買うものを追加", "卵");
@@ -110,15 +170,24 @@ test("signing out and back in with the passkey brings the lists back", async () 
 test("an invited family member joins on their own device and sees the same lists", async ({ browser }) => {
   await aki.getByRole("link", { name: "設定" }).click();
   await aki.getByRole("button", { name: "家族を招待するリンクを作る" }).click();
-  inviteUrl = await aki.getByLabel("リンク").inputValue();
+  inviteUrl = await aki.getByLabel("招待リンク").inputValue();
   expect(inviteUrl).toMatch(/\/join\/[A-Za-z0-9_-]+$/);
 
   ({ page: ben } = await person(browser));
   await ben.goto(inviteUrl);
-  await expect(ben.getByRole("heading", { name: "我が家 に参加" })).toBeVisible();
+  await expect(ben.getByRole("heading", { name: "我が家に参加する" })).toBeVisible();
   await ben.getByLabel("あなたの名前").fill("Ben");
-  await ben.getByRole("button", { name: "パスキーを作る" }).click();
+  await ben.getByRole("button", { name: "パスキーを作って参加する" }).click();
   await expect(ben.getByRole("heading", { name: "我が家", exact: true })).toBeVisible();
+
+  // Ben's はじめに card says what the tabs are for. Closed, it is closed for good.
+  const welcome = ben.getByRole("region", { name: "はじめに" });
+  await expect(welcome.getByText("Benさん、我が家のリストへようこそ。")).toBeVisible();
+  await expect(welcome.getByText("あと 1 つ")).toBeVisible();
+  await welcome.getByRole("button", { name: "はじめにを閉じる" }).click();
+  await expect(welcome).toHaveCount(0);
+  expect((await (await ben.request.get("/api/onboarding")).json()).dismissed).toBe(true);
+
   await ben.getByRole("tab", { name: /冷蔵庫/ }).click();
   await expect(ben.getByText("牛乳")).toBeVisible();
 
@@ -136,6 +205,8 @@ test("a change made on one device shows on the other after a tap on the current 
   // reload above.
   await aki.getByRole("link", { name: "設定を閉じる" }).click();
   await expect(aki).toHaveURL(/\/\?list=fridge$/);
+  // Ben has joined, so Aki's card has the family step done.
+  await expect(aki.getByRole("region", { name: "はじめに" }).getByText("家族が参加しました")).toBeVisible();
   await aki.getByRole("tab", { name: /買い物/ }).click();
   await expect(aki.getByText("読み込み中…")).toHaveCount(0);
   await ben.goto("/");
@@ -155,9 +226,10 @@ test("a recipe is added with a link and notes, found by an ingredient, cooked to
   await aki.goto("/");
   await aki.getByRole("tab", { name: "レシピ" }).click();
   await expect(aki).toHaveURL(/\/recipes$/);
-  await expect(aki.getByText("まだレシピがありません。")).toBeVisible();
+  await expect(aki.getByText("作りたい料理の URL や、本の名前を残せます。")).toBeVisible();
 
   await aki.getByRole("link", { name: "追加", exact: true }).click();
+  await expect(aki.getByText(/「このレシピを登録して」と頼むと、ここに入れてくれます。/)).toBeVisible();
   await aki.getByLabel("料理名").fill("チキンカレー");
   await aki.getByLabel("レシピの URL（任意）").fill("https://example.com/curry");
   await aki.getByLabel(/^メモ/).fill("鶏もも肉 300g\n玉ねぎ 2個\nルーは半分");
@@ -166,6 +238,7 @@ test("a recipe is added with a link and notes, found by an ingredient, cooked to
   await expect(aki.getByRole("heading", { name: "チキンカレー" })).toBeVisible();
   await expect(aki.getByRole("link", { name: /example\.com で開く/ })).toHaveAttribute("href", "https://example.com/curry");
   await expect(aki.getByText("ルーは半分")).toBeVisible();
+  await expect(aki.getByRole("region", { name: "作った記録" }).getByText(/作った日に「作った」を押すと、ここに残ります。/)).toBeVisible();
   await aki.getByLabel("作った記録のひとこと").fill("辛口にした");
   await aki.getByRole("button", { name: "作った", exact: true }).click();
   const today = new Date();
@@ -322,12 +395,18 @@ test.describe("connecting an assistant", () => {
     const found = JSON.parse((await recipes.json()).result.content[0].text).recipes;
     expect(found.map((r: { title: string; cookCount: number }) => [r.title, r.cookCount])).toEqual([["バターチキンカレー", 1]]);
     accessToken = access;
+
+    // With the family in and an assistant connected, the はじめに card has nothing left and is gone.
+    expect(await (await aki.request.get("/api/onboarding")).json()).toEqual({ dismissed: false, familyJoined: true, assistantConnected: true });
+    await Promise.all([aki.waitForResponse((r) => r.url().endsWith("/api/onboarding")), aki.goto("/")]);
+    await expect(aki.getByRole("region", { name: "はじめに" })).toHaveCount(0);
   });
 
   test("the settings lead to what assistants can do, and how to connect Claude (a filled-in link) and ChatGPT (steps in a browser)", async () => {
     await aki.goto("/settings");
     await aki.getByRole("link", { name: /Claude や ChatGPT とつなぐ/ }).click();
     await expect(aki.getByRole("heading", { name: "こんなふうに頼めます" })).toBeVisible();
+    await expect(aki.getByRole("heading", { name: "うまくいかないとき" })).toBeVisible();
     await aki.getByRole("button", { name: "Claude とつなぐ" }).click();
     const link = new URL((await aki.getByRole("link", { name: "Claude の追加画面を開く" }).getAttribute("href"))!);
     expect([link.origin + link.pathname, link.searchParams.get("modal"), link.searchParams.get("connectorName"), link.searchParams.get("connectorUrl")]).toEqual([

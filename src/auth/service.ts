@@ -387,6 +387,30 @@ export function createAuthService(db: Db, config: AuthConfig) {
       return rows;
     },
 
+    // --- the "はじめに" card on the lists -------------------------------------
+
+    // In one statement: whether the person closed the card, whether anyone else has joined the
+    // household (the admin's first step), and whether they have connected an assistant.
+    async onboarding(actor: Principal) {
+      const [row] = await db
+        .select({
+          dismissedAt: memberships.onboardingDismissedAt,
+          members: sql<number>`(SELECT COUNT(*) FROM ${memberships} AS m WHERE m.household_id = ${actor.householdId})`,
+          connections: sql<number>`(SELECT COUNT(*) FROM ${oauthTokens} WHERE ${oauthTokens.userId} = ${actor.userId} AND ${oauthTokens.revokedAt} IS NULL AND ${oauthTokens.refreshExpiresAt} > ${now()})`,
+        })
+        .from(memberships)
+        .where(and(eq(memberships.householdId, actor.householdId), eq(memberships.userId, actor.userId)))
+        .limit(1);
+      return { dismissed: row.dismissedAt !== null, familyJoined: row.members > 1, assistantConnected: row.connections > 0 };
+    },
+
+    async dismissOnboarding(actor: Principal) {
+      await db
+        .update(memberships)
+        .set({ onboardingDismissedAt: now() })
+        .where(and(eq(memberships.householdId, actor.householdId), eq(memberships.userId, actor.userId)));
+    },
+
     // --- a signed-in person's passkeys --------------------------------------
 
     async listPasskeys(actor: Principal) {

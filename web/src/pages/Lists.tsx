@@ -3,8 +3,9 @@ import { useSearch } from "wouter";
 import { api, type Item, type List } from "../api";
 import { MainTop } from "../nav";
 import { describeError } from "../passkeys";
-import { PencilIcon, TrashIcon } from "../icons";
-import { ErrorText } from "../ui";
+import { CartIcon, FridgeIcon, PencilIcon, TrashIcon } from "../icons";
+import { Empty, ErrorText } from "../ui";
+import { Welcome } from "../welcome";
 
 // Per list: which statuses mean "still to do" and "done", and the words for them.
 const LISTS = {
@@ -78,9 +79,20 @@ export function Lists() {
         />
       </MainTop>
       <ErrorText>{error}</ErrorText>
+      <Welcome />
 
       {items === null && !error && <p className="muted center">読み込み中…</p>}
-      {items !== null && mine.length === 0 && <p className="muted center">まだ何もありません。</p>}
+      {items !== null &&
+        mine.length === 0 &&
+        (list === "shopping" ? (
+          <Empty icon={<CartIcon />} more="例：牛乳、卵、食パン">
+            買うものを入れておくと、家族みんなが見られます。
+          </Empty>
+        ) : (
+          <Empty icon={<FridgeIcon />} more="レシートの写真を Claude に送って、入れてもらうこともできます。">
+            家にあるものを入れておくと、買い物中に確かめられます。
+          </Empty>
+        ))}
 
       <ul className="items">
         {open.map((item) => (

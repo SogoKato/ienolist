@@ -50,5 +50,11 @@ export const MIGRATIONS: { name: string; statements: string[] }[] = [
    "\nALTER TABLE `recipes` ADD `page` text;",
    "\nCREATE INDEX `recipes_book` ON `recipes` (`book_id`);"
   ]
+ },
+ {
+  "name": "0003_onboarding.sql",
+  "statements": [
+   "ALTER TABLE `memberships` ADD `onboarding_dismissed_at` integer;"
+  ]
  }
 ];
