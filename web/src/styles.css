@@ -532,11 +532,50 @@ button.icon:active {
 .item > button.icon:last-child {
   margin-right: -12px;
 }
+/* As tall with its button as without, so the first tick does not shift the page. */
 .section-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  min-height: 36px;
+}
+/* The ticked part while nothing is ticked: an outlined slot with a faint ticked box, saying that
+   ticked ones gather here. */
+.done-slot {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius);
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.45;
+  font-feature-settings: "palt";
+}
+.done-slot > span > span {
+  display: inline-block;
+}
+.slot-check {
+  display: grid;
+  place-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--fill);
+}
+.slot-check::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  margin-top: -2px;
+  border: solid var(--line-control);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 .section-bar h2 {
   margin: 0;
@@ -562,6 +601,13 @@ button.icon:active {
 }
 .split.open .split-face {
   border-radius: var(--radius) var(--radius) 0 0;
+}
+/* Off, it fades as a whole, outline included, rather than each button on its own. */
+.split.disabled .split-face {
+  opacity: 0.45;
+}
+.split-face button:disabled {
+  opacity: 1;
 }
 .split-face button,
 .split-menu button {

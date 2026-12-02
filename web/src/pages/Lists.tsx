@@ -204,14 +204,28 @@ export function Lists() {
         ))}
       </ul>
 
-      {done.length > 0 && (
+      {/* Once there is something on the list, the ticked part is there too. Empty, it shows where a
+          ticked one goes and, with its button off, what can then be done with them, so that nobody
+          has to guess whether ticking moves or deletes it. */}
+      {mine.length > 0 && (
         <section aria-label={config.doneLabel}>
-          <DoneBar list={list} onMove={() => move(done)} onDelete={() => remove(done)} />
-          <ul className="items done">
-            {done.map((item) => (
-              <Row key={item.id} item={item} {...rowProps} />
-            ))}
-          </ul>
+          <DoneBar list={list} disabled={done.length === 0} onMove={() => move(done)} onDelete={() => remove(done)} />
+          {done.length > 0 ? (
+            <ul className="items done">
+              {done.map((item) => (
+                <Row key={item.id} item={item} {...rowProps} />
+              ))}
+            </ul>
+          ) : (
+            <div className="done-slot">
+              <span className="slot-check" aria-hidden="true" />
+              {/* In phrases, so that on a narrow screen the line breaks between them. */}
+              <span>
+                <span>チェックしたものは、</span>
+                <span>ここにたまります</span>
+              </span>
+            </div>
+          )}
         </section>
       )}
 
@@ -266,10 +280,11 @@ function AddForm({ placeholder, onAdd }: { placeholder: string; onAdd(name: stri
 }
 
 // The heading of the ticked part, with what to do with all of it: moving, the usual end of a
-// round, in one press; deleting, needed less often, in the menu under ▾.
-function DoneBar({ list, onMove, onDelete }: { list: List; onMove(): void; onDelete(): void }) {
+// round, in one press; deleting, needed less often, in the menu under ▾. Off while nothing is ticked.
+function DoneBar({ list, disabled, onMove, onDelete }: { list: List; disabled: boolean; onMove(): void; onDelete(): void }) {
   const config = LISTS[list];
-  const [open, setOpen] = useState(false);
+  const [menu, setOpen] = useState(false);
+  const open = menu && !disabled;
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -285,12 +300,12 @@ function DoneBar({ list, onMove, onDelete }: { list: List; onMove(): void; onDel
   return (
     <div className="section-bar">
       <h2>{config.doneLabel}</h2>
-      <div className={open ? "split open" : "split"} ref={box}>
+      <div className={["split", open && "open", disabled && "disabled"].filter(Boolean).join(" ")} ref={box}>
         <div className="split-face">
-          <button className="split-main" onClick={onMove}>
+          <button className="split-main" disabled={disabled} onClick={onMove}>
             まとめて{config.move}
           </button>
-          <button className="split-more" aria-label={`「${config.doneLabel}」のほかの操作`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+          <button className="split-more" disabled={disabled} aria-label={`「${config.doneLabel}」のほかの操作`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
             <ChevronDownIcon />
           </button>
         </div>

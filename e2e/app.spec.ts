@@ -113,15 +113,20 @@ test("items can be added, ticked off and moved to the fridge, and they stay afte
   await addItem(aki, "買うものを追加", "牛乳");
   await addItem(aki, "買うものを追加", "卵");
   await expect(aki.getByText("牛乳")).toBeVisible();
+  // Before anything is ticked, the ticked part already says where ticked ones go, its button off.
+  const slot = aki.getByRole("region", { name: "買った" }).getByText("チェックしたものは、ここにたまります");
+  await expect(slot).toBeVisible();
+  await expect(aki.getByRole("button", { name: "まとめて冷蔵庫へ移す" })).toBeDisabled();
   await aki.getByLabel("牛乳 を買った").check();
   await expect(aki.getByRole("region", { name: "買った" }).getByText("牛乳")).toBeVisible();
+  await expect(slot).toHaveCount(0);
 
   await aki.reload();
   await expect(aki.getByRole("region", { name: "買った" }).getByText("牛乳")).toBeVisible();
   await expect(aki.getByLabel("卵 を買った")).not.toBeChecked();
 
   await aki.getByRole("button", { name: "まとめて冷蔵庫へ移す" }).click();
-  await expect(aki.getByRole("region", { name: "買った" })).toHaveCount(0);
+  await expect(slot).toBeVisible();
   await aki.getByRole("tab", { name: /冷蔵庫/ }).click();
   await expect(aki.getByLabel("牛乳 を使い切った")).toBeVisible();
   await expect(aki.getByLabel("卵 を使い切った")).toHaveCount(0);
@@ -166,7 +171,7 @@ test("one item moves alone from its row, the ticked ones go together from the me
   await done.getByRole("button", { name: "「買った」のほかの操作" }).click();
   await done.getByRole("menuitem", { name: "まとめて削除" }).click();
   await expect(notice).toHaveText("2 件を削除しました元に戻す");
-  await expect(done).toHaveCount(0);
+  await expect(done.getByRole("checkbox")).toHaveCount(0);
   await aki.getByRole("button", { name: "元に戻す" }).click();
   await expect(done.getByLabel("洗剤 を買った")).toBeChecked();
   await expect(done.getByLabel("納豆 を買った")).toBeChecked();
