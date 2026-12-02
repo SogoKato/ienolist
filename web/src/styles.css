@@ -431,6 +431,113 @@ section.row-actions {
 
 /* --- lists ---------------------------------------------------------------------------------- */
 
+/* A change to a list plays out (motion.ts): a ticked row slides down to the ticked part and the
+   rows below close up; one moved to the other list slides off toward that list's tab, and comes
+   back from there when undone; a deleted one fades as it shrinks a little, and a new one fades in.
+   A row that leaves is mostly gone before the rest close up, and room is made before one comes.
+   The rest of the page changes at once, the header and the notice stay above the rows, and taps
+   go through to the page while it plays. */
+.top {
+  view-transition-name: top;
+}
+.notice-area {
+  view-transition-name: notice;
+}
+.item {
+  view-transition-class: item;
+}
+/* Named, each row paints as a layer of its own; the bar is lifted above them, so that its menu
+   hangs over the rows rather than under them. */
+.done-bar {
+  position: relative;
+  z-index: 1;
+  view-transition-name: done-bar;
+}
+.done-slot {
+  view-transition-name: done-slot;
+}
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-old(notice) {
+  display: none;
+}
+::view-transition-new(root),
+::view-transition-new(notice) {
+  animation: none;
+}
+::view-transition-group(top),
+::view-transition-group(notice) {
+  z-index: 1;
+}
+::view-transition-group(*) {
+  animation-duration: 320ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  animation-fill-mode: both;
+}
+html[data-way="leave"]::view-transition-group(*) {
+  animation-delay: 160ms;
+}
+::view-transition-old(*):only-child {
+  animation: row-leave 200ms ease-in both;
+}
+::view-transition-new(*):only-child {
+  animation: row-come 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-way="come"]::view-transition-new(*):only-child {
+  animation-delay: 140ms;
+}
+html[data-side="right"]::view-transition-old(*.item):only-child {
+  animation: row-leave-right 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-side="left"]::view-transition-old(*.item):only-child {
+  animation: row-leave-left 240ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+html[data-side="right"]::view-transition-new(*.item):only-child {
+  animation: row-come-right 320ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+html[data-side="left"]::view-transition-new(*.item):only-child {
+  animation: row-come-left 320ms 140ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes row-leave {
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes row-come {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+@keyframes row-leave-right {
+  to {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+}
+@keyframes row-leave-left {
+  to {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+}
+@keyframes row-come-right {
+  from {
+    opacity: 0;
+    transform: translateX(40%);
+  }
+}
+@keyframes row-come-left {
+  from {
+    opacity: 0;
+    transform: translateX(-40%);
+  }
+}
+
+
 .items,
 .plain {
   list-style: none;

@@ -4,14 +4,15 @@ import { api, type Item, type List } from "../api";
 import { MainTop } from "../nav";
 import { describeError } from "../passkeys";
 import { CartIcon, ChevronDownIcon, FridgeIcon, PencilIcon, TrashIcon } from "../icons";
+import { animate } from "../motion";
 import { Empty, ErrorText } from "../ui";
 import { Welcome } from "../welcome";
 
 // Per list: which statuses mean "still to do" and "done", the words for them, and where its
-// items move to.
+// items move to (and on which side that list's tab is).
 const LISTS = {
-  shopping: { label: "買い物", open: "to_buy", done: "bought", doneLabel: "買った", other: "fridge", move: "冷蔵庫へ移す", moved: "冷蔵庫へ移しました", placeholder: "買うものを追加" },
-  fridge: { label: "冷蔵庫", open: "in_stock", done: "used_up", doneLabel: "使い切った", other: "shopping", move: "買い物リストへ移す", moved: "買い物リストへ移しました", placeholder: "冷蔵庫にあるものを追加" },
+  shopping: { label: "買い物", open: "to_buy", done: "bought", doneLabel: "買った", other: "fridge", side: "right", move: "冷蔵庫へ移す", moved: "冷蔵庫へ移しました", placeholder: "買うものを追加" },
+  fridge: { label: "冷蔵庫", open: "in_stock", done: "used_up", doneLabel: "使い切った", other: "shopping", side: "left", move: "買い物リストへ移す", moved: "買い物リストへ移しました", placeholder: "冷蔵庫にあるものを追加" },
 } as const;
 
 const REFRESH_MS = 20_000;
@@ -124,9 +125,10 @@ export function Lists() {
   // Moves at once; undone, each goes back as it was, ticked or not.
   function move(targets: Item[]) {
     const from = list;
-    const { other, moved } = LISTS[list];
+    const { other, side, moved } = LISTS[list];
     run(async () => {
-      merge((await api.post<{ items: Item[] }>("/api/items/move", { ids: targets.map((i) => i.id), to: other })).items);
+      const { items } = await api.post<{ items: Item[] }>("/api/items/move", { ids: targets.map((i) => i.id), to: other });
+      animate(() => merge(items), { way: "leave", side });
       tell({
         subject: subjectOf(targets),
         done: moved,
@@ -134,7 +136,8 @@ export function Lists() {
           run(async () => {
             for (const status of new Set(targets.map((i) => i.status))) {
               const ids = targets.filter((i) => i.status === status).map((i) => i.id);
-              merge((await api.post<{ items: Item[] }>("/api/items/move", { ids, to: from, status })).items);
+              const { items } = await api.post<{ items: Item[] }>("/api/items/move", { ids, to: from, status });
+              animate(() => merge(items), { way: "come", side });
             }
           }),
       });
@@ -148,11 +151,11 @@ export function Lists() {
       done: "削除しました",
       undo: () => {
         if (deleting.current === ids) deleting.current = null;
-        setHidden(without(ids));
+        animate(() => setHidden(without(ids)), { way: "come" });
       },
     });
     deleting.current = ids;
-    setHidden((current) => new Set([...current, ...ids]));
+    animate(() => setHidden((current) => new Set([...current, ...ids])), { way: "leave" });
   }
 
   const config = LISTS[list];
@@ -177,7 +180,7 @@ export function Lists() {
           onAdd={(name) =>
             run(async () => {
               const created = await api.post<Item>("/api/items", { list, name });
-              setItems((current) => [...(current ?? []), created]);
+              animate(() => setItems((current) => [...(current ?? []), created]), { way: "come" });
             })
           }
         />
@@ -298,7 +301,7 @@ function DoneBar({ list, disabled, onMove, onDelete }: { list: List; disabled: b
     };
   }, [open]);
   return (
-    <div className="section-bar">
+    <div className="section-bar done-bar">
       <h2>{config.doneLabel}</h2>
       <div className={["split", open && "open", disabled && "disabled"].filter(Boolean).join(" ")} ref={box}>
         <div className="split-face">
@@ -344,10 +347,14 @@ function Row({ item, list, onChange, onMove, onDelete, run }: RowProps) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(item.name);
   const [note, setNote] = useState(item.note ?? "");
+  // The status a tap was made from: until the item has moved on from it, the box shows the tap,
+  // so the tick lands where it was tapped and the row then slides to its part.
+  const [tapped, setTapped] = useState<string | null>(null);
+  const checked = tapped === item.status ? !isDone : isDone;
 
   if (editing) {
     return (
-      <li className="item editing">
+      <li className="item editing" style={{ viewTransitionName: `item-${item.id}` }}>
         <form
           className="stack"
           onSubmit={(event) => {
@@ -372,16 +379,17 @@ function Row({ item, list, onChange, onMove, onDelete, run }: RowProps) {
   }
 
   return (
-    <li className="item">
+    <li className="item" style={{ viewTransitionName: `item-${item.id}` }}>
       <label className="check">
         <input
           type="checkbox"
-          checked={isDone}
+          checked={checked}
           aria-label={`${item.name} を${config.doneLabel}`}
           onChange={() => {
             // The tick answers at once; the server's answer replaces it (or a reload undoes it if that failed).
             const status = isDone ? config.open : config.done;
-            onChange({ ...item, status });
+            setTapped(item.status);
+            animate(() => onChange({ ...item, status }));
             run(async () => onChange(await api.patch<Item>(`/api/items/${item.id}`, { status })));
           }}
         />
