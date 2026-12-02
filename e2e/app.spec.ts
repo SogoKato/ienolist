@@ -123,8 +123,8 @@ test("items can be added, ticked off and moved to the fridge, and they stay afte
   await aki.getByRole("button", { name: "まとめて冷蔵庫へ移す" }).click();
   await expect(aki.getByRole("region", { name: "買った" })).toHaveCount(0);
   await aki.getByRole("tab", { name: /冷蔵庫/ }).click();
-  await expect(aki.getByText("牛乳")).toBeVisible();
-  await expect(aki.getByText("卵")).toHaveCount(0);
+  await expect(aki.getByLabel("牛乳 を使い切った")).toBeVisible();
+  await expect(aki.getByLabel("卵 を使い切った")).toHaveCount(0);
 });
 
 test("an item can be edited, moved back with the ticked ones and deleted", async () => {
@@ -137,12 +137,53 @@ test("an item can be edited, moved back with the ticked ones and deleted", async
   await aki.getByLabel("ヨーグルト を使い切った").check();
   await expect(aki.getByRole("region", { name: "使い切った" }).getByText("ヨーグルト")).toBeVisible();
   await aki.getByRole("button", { name: "まとめて買い物リストへ移す" }).click();
-  await expect(aki.getByText("ヨーグルト")).toHaveCount(0);
+  await expect(aki.getByLabel("ヨーグルト を使い切った")).toHaveCount(0);
   await aki.getByRole("tab", { name: /買い物/ }).click();
-  await expect(aki.getByText("ヨーグルト")).toBeVisible();
+  await expect(aki.getByLabel("ヨーグルト を買った")).not.toBeChecked();
 
   await aki.getByRole("button", { name: "ヨーグルト を削除" }).click();
-  await expect(aki.getByText("ヨーグルト")).toHaveCount(0);
+  await expect(aki.getByLabel("ヨーグルト を買った")).toHaveCount(0);
+});
+
+test("one item moves alone from its row, the ticked ones go together from the menu, and either can be undone", async () => {
+  const notice = aki.getByRole("status");
+  await addItem(aki, "買うものを追加", "豆腐");
+  await addItem(aki, "買うものを追加", "洗剤");
+  await addItem(aki, "買うものを追加", "納豆");
+
+  // Straight to the fridge from its row, without ticking it; undone, it is back as it was.
+  await aki.getByRole("button", { name: "豆腐 を冷蔵庫へ移す" }).click();
+  await expect(notice).toHaveText("「豆腐」を冷蔵庫へ移しました元に戻す");
+  await expect(aki.getByLabel("豆腐 を買った")).toHaveCount(0);
+  await aki.getByRole("button", { name: "元に戻す" }).click();
+  await expect(aki.getByLabel("豆腐 を買った")).not.toBeChecked();
+  await expect(notice).toHaveText("");
+
+  // The ticked ones are deleted together from the menu under ▾, and come back when undone.
+  await aki.getByLabel("洗剤 を買った").check();
+  await aki.getByLabel("納豆 を買った").check();
+  const done = aki.getByRole("region", { name: "買った" });
+  await done.getByRole("button", { name: "「買った」のほかの操作" }).click();
+  await done.getByRole("menuitem", { name: "まとめて削除" }).click();
+  await expect(notice).toHaveText("2 件を削除しました元に戻す");
+  await expect(done).toHaveCount(0);
+  await aki.getByRole("button", { name: "元に戻す" }).click();
+  await expect(done.getByLabel("洗剤 を買った")).toBeChecked();
+  await expect(done.getByLabel("納豆 を買った")).toBeChecked();
+
+  // A delete waits while it can be undone, and goes as soon as something else is done.
+  await aki.getByRole("button", { name: "洗剤 を削除" }).click();
+  await expect(aki.getByLabel("洗剤 を買った")).toHaveCount(0);
+  const deleted = aki.waitForResponse((r) => r.url().endsWith("/api/items/delete") && r.status() === 204);
+  await aki.getByRole("button", { name: "納豆 を冷蔵庫へ移す" }).click();
+  await deleted;
+  await aki.reload();
+  await expect(aki.getByLabel("豆腐 を買った")).toBeVisible();
+  await expect(aki.getByLabel("洗剤 を買った")).toHaveCount(0);
+  await expect(aki.getByLabel("納豆 を買った")).toHaveCount(0);
+  await aki.getByRole("tab", { name: /冷蔵庫/ }).click();
+  await expect(aki.getByLabel("納豆 を使い切った")).not.toBeChecked();
+  await aki.getByRole("tab", { name: /買い物/ }).click();
 });
 
 test("signing out and back in with the passkey brings the lists back", async () => {

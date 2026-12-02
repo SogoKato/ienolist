@@ -1,25 +1,45 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useSearch } from "wouter";
 import { api, type Item, type List } from "../api";
 import { MainTop } from "../nav";
 import { describeError } from "../passkeys";
-import { CartIcon, FridgeIcon, PencilIcon, TrashIcon } from "../icons";
+import { CartIcon, ChevronDownIcon, FridgeIcon, PencilIcon, TrashIcon } from "../icons";
 import { Empty, ErrorText } from "../ui";
 import { Welcome } from "../welcome";
 
-// Per list: which statuses mean "still to do" and "done", and the words for them.
+// Per list: which statuses mean "still to do" and "done", the words for them, and where its
+// items move to.
 const LISTS = {
-  shopping: { label: "買い物", open: "to_buy", done: "bought", doneLabel: "買った", other: "fridge", moveLabel: "冷蔵庫へ移す", placeholder: "買うものを追加" },
-  fridge: { label: "冷蔵庫", open: "in_stock", done: "used_up", doneLabel: "使い切った", other: "shopping", moveLabel: "買い物リストへ移す", placeholder: "冷蔵庫にあるものを追加" },
+  shopping: { label: "買い物", open: "to_buy", done: "bought", doneLabel: "買った", other: "fridge", move: "冷蔵庫へ移す", moved: "冷蔵庫へ移しました", placeholder: "買うものを追加" },
+  fridge: { label: "冷蔵庫", open: "in_stock", done: "used_up", doneLabel: "使い切った", other: "shopping", move: "買い物リストへ移す", moved: "買い物リストへ移しました", placeholder: "冷蔵庫にあるものを追加" },
 } as const;
 
 const REFRESH_MS = 20_000;
+// How long what was just moved or deleted can be put back, and how long the notice takes to go.
+const UNDO_MS = 6_000;
+const LEAVE_MS = 200;
+
+// Said at the bottom of the page after a move or a delete, with the way to put it back: one item
+// by its name, more by how many.
+type Subject = { name: string } | { count: number };
+type Notice = { id: number; subject: Subject; done: string; undo(): void };
+const subjectOf = (items: Item[]): Subject => (items.length === 1 ? { name: items[0].name } : { count: items.length });
+const without = (ids: string[]) => (current: ReadonlySet<string>) => new Set([...current].filter((id) => !ids.includes(id)));
 
 export function Lists() {
   // The list is in the address (/ or /?list=fridge), so the tabs are plain links.
   const list: List = new URLSearchParams(useSearch()).get("list") === "fridge" ? "fridge" : "shopping";
   const [items, setItems] = useState<Item[] | null>(null);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  // Under the mouse or the keyboard, the notice waits.
+  const [paused, setPaused] = useState(false);
+  const notices = useRef(0);
+  // A delete waits while it can be undone: its items are hidden at once and deleted when the
+  // notice goes, when something else is done, or when the app is put away or left.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set());
+  const deleting = useRef<string[] | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -29,20 +49,61 @@ export function Lists() {
     }
   }, []);
 
+  // Sends the waiting delete, if there is one. Its items stay hidden, so a refresh that left
+  // before it cannot bring them back for a moment; if it fails they come back.
+  const commit = useCallback(() => {
+    const ids = deleting.current;
+    if (!ids) return;
+    deleting.current = null;
+    api.post("/api/items/delete", { ids }, true).then(
+      () => setItems((current) => current?.filter((i) => !ids.includes(i.id)) ?? null),
+      (e) => {
+        setError(describeError(e));
+        setHidden(without(ids));
+        load();
+      },
+    );
+  }, [load]);
+
   // Changes made elsewhere (another phone, an assistant) show up on their own.
   useEffect(() => {
     load();
     const timer = setInterval(() => document.visibilityState === "visible" && load(), REFRESH_MS);
-    const onVisible = () => document.visibilityState === "visible" && load();
+    const away = () => {
+      commit();
+      setNotice(null);
+    };
+    const onVisible = () => (document.visibilityState === "visible" ? load() : away());
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("pagehide", away);
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("pagehide", away);
+      commit();
     };
-  }, [load]);
+  }, [load, commit]);
+
+  // Lets the notice fade away, then takes it out, unless another has taken its place meanwhile.
+  function dismiss(id: number) {
+    setLeaving(true);
+    setTimeout(() => {
+      setNotice((current) => (current?.id === id ? null : current));
+      setLeaving(false);
+    }, LEAVE_MS);
+  }
+
+  useEffect(() => {
+    if (!notice || leaving || paused) return;
+    const timer = setTimeout(() => {
+      dismiss(notice.id);
+      commit();
+    }, UNDO_MS);
+    return () => clearTimeout(timer);
+  }, [notice, leaving, paused, commit]);
 
   const replace = (item: Item) => setItems((current) => current?.map((i) => (i.id === item.id ? item : i)) ?? null);
-  const remove = (id: string) => setItems((current) => current?.filter((i) => i.id !== id) ?? null);
+  const merge = (changed: Item[]) => setItems((current) => current?.map((i) => changed.find((c) => c.id === i.id) ?? i) ?? null);
   async function run(action: () => Promise<void>) {
     setError("");
     try {
@@ -52,17 +113,60 @@ export function Lists() {
       load();
     }
   }
+  // A new notice takes the last one's place, whose delete then goes.
+  function tell(next: Omit<Notice, "id">) {
+    commit();
+    setLeaving(false);
+    setPaused(false);
+    setNotice({ ...next, id: ++notices.current });
+  }
+
+  // Moves at once; undone, each goes back as it was, ticked or not.
+  function move(targets: Item[]) {
+    const from = list;
+    const { other, moved } = LISTS[list];
+    run(async () => {
+      merge((await api.post<{ items: Item[] }>("/api/items/move", { ids: targets.map((i) => i.id), to: other })).items);
+      tell({
+        subject: subjectOf(targets),
+        done: moved,
+        undo: () =>
+          run(async () => {
+            for (const status of new Set(targets.map((i) => i.status))) {
+              const ids = targets.filter((i) => i.status === status).map((i) => i.id);
+              merge((await api.post<{ items: Item[] }>("/api/items/move", { ids, to: from, status })).items);
+            }
+          }),
+      });
+    });
+  }
+
+  function remove(targets: Item[]) {
+    const ids = targets.map((i) => i.id);
+    tell({
+      subject: subjectOf(targets),
+      done: "削除しました",
+      undo: () => {
+        if (deleting.current === ids) deleting.current = null;
+        setHidden(without(ids));
+      },
+    });
+    deleting.current = ids;
+    setHidden((current) => new Set([...current, ...ids]));
+  }
 
   const config = LISTS[list];
-  const mine = (items ?? []).filter((i) => i.list === list);
+  const shown = (items ?? []).filter((i) => !hidden.has(i.id));
+  const mine = shown.filter((i) => i.list === list);
   const open = mine.filter((i) => i.status === config.open);
   const done = mine.filter((i) => i.status === config.done);
+  const rowProps = { list, onChange: replace, onMove: (item: Item) => move([item]), onDelete: (item: Item) => remove([item]), run };
 
   return (
     <main className="page">
       <MainTop
         active={list}
-        counts={Object.fromEntries((Object.keys(LISTS) as List[]).map((key) => [key, (items ?? []).filter((i) => i.list === key && i.status === LISTS[key].open).length]))}
+        counts={Object.fromEntries((Object.keys(LISTS) as List[]).map((key) => [key, shown.filter((i) => i.list === key && i.status === LISTS[key].open).length]))}
         onRefresh={() => {
           setError("");
           return load();
@@ -96,33 +200,48 @@ export function Lists() {
 
       <ul className="items">
         {open.map((item) => (
-          <Row key={item.id} item={item} list={list} onChange={replace} onRemove={remove} run={run} />
+          <Row key={item.id} item={item} {...rowProps} />
         ))}
       </ul>
 
       {done.length > 0 && (
         <section aria-label={config.doneLabel}>
-          <div className="section-bar">
-            <h2>{config.doneLabel}</h2>
-            <button
-              className="quiet"
-              onClick={() =>
-                run(async () => {
-                  await Promise.all(done.map((item) => api.post<Item>(`/api/items/${item.id}/move`, { to: config.other })));
-                  await load();
-                })
-              }
-            >
-              まとめて{config.moveLabel}
-            </button>
-          </div>
+          <DoneBar list={list} onMove={() => move(done)} onDelete={() => remove(done)} />
           <ul className="items done">
             {done.map((item) => (
-              <Row key={item.id} item={item} list={list} onChange={replace} onRemove={remove} run={run} />
+              <Row key={item.id} item={item} {...rowProps} />
             ))}
           </ul>
         </section>
       )}
+
+      {/* Always there, so what appears in it is read out. */}
+      <div className="notice-area" role="status">
+        {notice && (
+          <div
+            key={notice.id}
+            className={leaving ? "notice leaving" : "notice"}
+            onPointerEnter={(event) => event.pointerType === "mouse" && setPaused(true)}
+            onPointerLeave={() => setPaused(false)}
+            onFocus={() => setPaused(true)}
+            onBlur={() => setPaused(false)}
+          >
+            {/* In two phrases, so that a name too long for one line breaks between them, not inside a word. */}
+            <span className="notice-text">
+              <span>{"name" in notice.subject ? `「${notice.subject.name}」を` : `${notice.subject.count} 件を`}</span>
+              <span>{notice.done}</span>
+            </span>
+            <button
+              onClick={() => {
+                dismiss(notice.id);
+                notice.undo();
+              }}
+            >
+              元に戻す
+            </button>
+          </div>
+        )}
+      </div>
     </main>
   );
 }
@@ -146,17 +265,65 @@ function AddForm({ placeholder, onAdd }: { placeholder: string; onAdd(name: stri
   );
 }
 
+// The heading of the ticked part, with what to do with all of it: moving, the usual end of a
+// round, in one press; deleting, needed less often, in the menu under ▾.
+function DoneBar({ list, onMove, onDelete }: { list: List; onMove(): void; onDelete(): void }) {
+  const config = LISTS[list];
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const elsewhere = (event: PointerEvent) => !box.current?.contains(event.target as Node) && setOpen(false);
+    const escape = (event: KeyboardEvent) => event.key === "Escape" && setOpen(false);
+    document.addEventListener("pointerdown", elsewhere);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", elsewhere);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [open]);
+  return (
+    <div className="section-bar">
+      <h2>{config.doneLabel}</h2>
+      <div className={open ? "split open" : "split"} ref={box}>
+        <div className="split-face">
+          <button className="split-main" onClick={onMove}>
+            まとめて{config.move}
+          </button>
+          <button className="split-more" aria-label={`「${config.doneLabel}」のほかの操作`} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <ChevronDownIcon />
+          </button>
+        </div>
+        {open && (
+          <div className="split-menu" role="menu">
+            <button
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                onDelete();
+              }}
+            >
+              まとめて削除
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 type RowProps = {
   item: Item;
   list: List;
   onChange(item: Item): void;
-  onRemove(id: string): void;
+  onMove(item: Item): void;
+  onDelete(item: Item): void;
   run(action: () => Promise<void>): Promise<void>;
 };
 
-// Ticking is the everyday action; editing and deleting sit at the end of the row. Moving to the
-// other list is done for all ticked items at once ("まとめて…へ移す").
-function Row({ item, list, onChange, onRemove, run }: RowProps) {
+// Ticking is the everyday action. At the end of the row: moving it alone to the other list (drawn
+// as where it goes), editing and deleting.
+function Row({ item, list, onChange, onMove, onDelete, run }: RowProps) {
   const config = LISTS[list];
   const isDone = item.status === config.done;
   const [editing, setEditing] = useState(false);
@@ -208,20 +375,13 @@ function Row({ item, list, onChange, onRemove, run }: RowProps) {
           {item.note && <span className="note">{item.note}</span>}
         </span>
       </label>
+      <button className="icon" aria-label={`${item.name} を${config.move}`} onClick={() => onMove(item)}>
+        {config.other === "fridge" ? <FridgeIcon /> : <CartIcon />}
+      </button>
       <button className="icon" aria-label={`${item.name} を編集`} onClick={() => setEditing(true)}>
         <PencilIcon />
       </button>
-      <button
-        className="icon"
-        aria-label={`${item.name} を削除`}
-        onClick={() => {
-          if (!confirm(`「${item.name}」を削除しますか？`)) return;
-          run(async () => {
-            await api.delete(`/api/items/${item.id}`);
-            onRemove(item.id);
-          });
-        }}
-      >
+      <button className="icon" aria-label={`${item.name} を削除`} onClick={() => onDelete(item)}>
         <TrashIcon />
       </button>
     </li>

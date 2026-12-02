@@ -74,14 +74,14 @@ test("set up, use the lists, sign out and back in", async () => {
   assert.deepEqual([created.list, created.status, created.name], ["fridge", "in_stock", "牛乳"]);
   const patched = await (await browser.patch(`/api/items/${created.id}`, { status: "used_up" })).json();
   assert.equal(patched.status, "used_up");
-  const moved = await (await browser.post(`/api/items/${created.id}/move`, { to: "shopping" })).json();
+  const [moved] = (await (await browser.post("/api/items/move", { ids: [created.id], to: "shopping" })).json()).items;
   assert.deepEqual([moved.list, moved.status], ["shopping", "to_buy"]);
   assert.deepEqual((await (await browser.get("/api/items?list=shopping")).json()).items.map((i: { name: string }) => i.name), ["牛乳"]);
   assert.equal((await (await browser.get(`/api/items/${created.id}`)).json()).name, "牛乳");
   const events = (await (await browser.get(`/api/events?itemId=${created.id}`)).json()).events;
   assert.deepEqual(events.map((e: { type: string }) => e.type), ["moved", "status_changed", "created"]);
   assert.equal(events[0].source, "web");
-  assert.equal((await browser.delete(`/api/items/${created.id}`)).status, 204);
+  assert.equal((await browser.post("/api/items/delete", { ids: [created.id] })).status, 204);
   assert.equal((await browser.get(`/api/items/${created.id}`)).status, 404);
 
   assert.equal((await browser.post("/api/logout")).status, 204);
@@ -155,7 +155,7 @@ test("writes must come from the app's own origin", async () => {
   assert.equal((await new Browser().get("/api/setup")).status, 200);
   browser.origin = "https://evil.example.com";
   assert.equal((await browser.patch("/api/items/x", { name: "y" })).status, 403);
-  assert.equal((await browser.delete("/api/items/x")).status, 403);
+  assert.equal((await browser.post("/api/items/delete", { ids: ["x"] })).status, 403);
   assert.equal((await browser.post("/api/logout")).status, 403);
   assert.equal((await browser.get("/api/me")).status, 200);
   browser.origin = ORIGIN;
@@ -321,7 +321,7 @@ test("signed-out visitors cannot touch the lists", async () => {
   const anon = new Browser();
   for (const [method, path, body] of [
     ["GET", "/api/items"], ["POST", "/api/items", { list: "fridge", name: "x" }], ["GET", `/api/items/${item.id}`],
-    ["PATCH", `/api/items/${item.id}`, { name: "x" }], ["DELETE", `/api/items/${item.id}`], ["POST", `/api/items/${item.id}/move`, { to: "shopping" }],
+    ["PATCH", `/api/items/${item.id}`, { name: "x" }], ["POST", "/api/items/delete", { ids: [item.id] }], ["POST", "/api/items/move", { ids: [item.id], to: "shopping" }],
     ["GET", "/api/events"], ["GET", "/api/passkeys"], ["GET", "/api/me"],
   ] as const) {
     const res = await anon.fetch(method, path, body);
@@ -344,9 +344,32 @@ test("a household's lists are invisible to another household", async () => {
   assert.deepEqual((await (await eve.get("/api/items")).json()).items, []);
   assert.equal((await eve.get(`/api/items/${item.id}`)).status, 404);
   assert.equal((await eve.patch(`/api/items/${item.id}`, { name: "mine" })).status, 404);
-  assert.equal((await eve.delete(`/api/items/${item.id}`)).status, 404);
+  assert.equal((await eve.post("/api/items/delete", { ids: [item.id] })).status, 404);
+  assert.equal((await eve.post("/api/items/move", { ids: [item.id], to: "shopping" })).status, 404);
   assert.deepEqual((await (await eve.get("/api/events")).json()).events, []);
   assert.equal((await (await aki.get(`/api/items/${item.id}`)).json()).name, "egg");
+});
+
+test("the ticked items move or go together, all or none, and a move can be put back as it was", async () => {
+  const { browser } = await setUp();
+  const add = async (name: string) => (await (await browser.post("/api/items", { list: "shopping", name, status: "bought" })).json()).id as string;
+  const [milk, eggs, soap] = [await add("牛乳"), await add("卵"), await add("洗剤")];
+  const names = async (list: string) => (await (await browser.get(`/api/items?list=${list}`)).json()).items.map((i: { name: string; status: string }) => `${i.name}:${i.status}`);
+
+  // One unknown id and nothing moves.
+  assert.equal((await browser.post("/api/items/move", { ids: [milk, "nope"], to: "fridge" })).status, 404);
+  assert.deepEqual(await names("fridge"), []);
+
+  assert.equal((await browser.post("/api/items/delete", { ids: [soap] })).status, 204);
+  const moved = await (await browser.post("/api/items/move", { ids: [milk, eggs], to: "fridge" })).json();
+  assert.deepEqual(moved.items.map((i: { name: string; status: string }) => `${i.name}:${i.status}`), ["牛乳:in_stock", "卵:in_stock"]);
+  // Undone: back on the shopping list, still ticked.
+  await browser.post("/api/items/move", { ids: [milk, eggs], to: "shopping", status: "bought" });
+  assert.deepEqual(await names("shopping"), ["牛乳:bought", "卵:bought"]);
+
+  assert.equal((await browser.post("/api/items/move", { ids: [milk], to: "fridge", status: "to_buy" })).status, 400);
+  assert.equal((await browser.post("/api/items/move", { ids: [], to: "fridge" })).status, 400);
+  assert.equal((await browser.post("/api/items/delete", { ids: "牛乳" })).status, 400);
 });
 
 // --- recipes ---------------------------------------------------------------------------------------------

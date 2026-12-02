@@ -147,6 +147,40 @@ test("delete removes the item but its history stays, with the name", async () =>
   assert.deepEqual(await eventTypes(), ["created", "deleted"]);
 });
 
+test("several items move together, each with its own history, or none do", async () => {
+  const milk = await svc.create(home, { list: "shopping", name: "milk", status: "bought" });
+  const eggs = await svc.create(home, { list: "shopping", name: "eggs", status: "bought" });
+  const tofu = await svc.create(home, { list: "fridge", name: "tofu" });
+  const theirs = await svc.create(other, { list: "shopping", name: "theirs" });
+
+  // Any id that is not the household's, or one already on the list, and nothing moves.
+  await rejects(svc.moveMany(home, [milk.id, theirs.id], "fridge"), "not_found");
+  await rejects(svc.moveMany(home, [milk.id, tofu.id], "fridge"), "invalid", /already on the fridge list/);
+  await rejects(svc.moveMany(home, [], "fridge"), "invalid", /1-90 items/);
+  await rejects(svc.moveMany(home, Array.from({ length: 91 }, (_, i) => `x${i}`), "fridge"), "invalid", /1-90 items/);
+  await rejects(svc.moveMany(home, [milk.id], "fridge", "bought"), "invalid", /status for the fridge list/);
+  assert.deepEqual((await svc.list(home, { list: "fridge" })).map((i) => i.name), ["tofu"]);
+
+  clock = 2000;
+  const moved = await svc.moveMany(home, [eggs.id, milk.id, milk.id], "fridge");
+  assert.deepEqual(moved.map((i) => [i.name, i.list, i.status, i.updatedAt]), [["milk", "fridge", "in_stock", 2000], ["eggs", "fridge", "in_stock", 2000]]);
+  // Put back as they were, ticked off on the shopping list.
+  await svc.moveMany(home, [milk.id, eggs.id], "shopping", "bought");
+  assert.deepEqual((await svc.list(home, { list: "shopping" })).map((i) => `${i.name}:${i.status}`), ["milk:bought", "eggs:bought"]);
+  const history = await svc.events(home, { itemId: milk.id });
+  assert.deepEqual(JSON.parse(history[0].data!), { from: { list: "fridge", status: "in_stock" }, to: { list: "shopping", status: "bought" } });
+});
+
+test("several items are deleted together, each leaving its history, or none are", async () => {
+  const milk = await svc.create(home, { list: "shopping", name: "milk" });
+  const eggs = await svc.create(home, { list: "shopping", name: "eggs" });
+  await rejects(svc.deleteMany(home, [milk.id, "nope"]), "not_found");
+  assert.equal((await svc.list(home)).length, 2);
+  await svc.deleteMany(home, [milk.id, eggs.id]);
+  assert.deepEqual(await svc.list(home), []);
+  assert.deepEqual((await svc.events(home)).filter((e) => e.type === "deleted").map((e) => e.name).sort(), ["eggs", "milk"]);
+});
+
 test("events come newest first and can be filtered", async () => {
   const a = await svc.create(home, { list: "fridge", name: "a" });
   clock = 2000;

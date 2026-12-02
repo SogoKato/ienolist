@@ -69,7 +69,15 @@ test("changing an item is the lookup plus one write batch", async () => {
   const created = await (await person.post("/api/items", { list: "shopping", name: "牛乳" })).json();
   assert.ok(await cost(() => person.post("/api/items", { list: "shopping", name: "卵" })) <= 4);
   assert.ok(await cost(() => person.patch(`/api/items/${created.id}`, { status: "bought" })) <= 5);
-  assert.ok(await cost(() => person.post(`/api/items/${created.id}/move`, { to: "fridge" })) <= 5);
+  assert.ok(await cost(() => person.post("/api/items/move", { ids: [created.id], to: "fridge" })) <= 5);
+});
+
+test("moving or deleting the ticked items is one lookup and one batch, however many there are", async () => {
+  const ids: string[] = [];
+  for (let i = 0; i < 10; i++) ids.push((await (await person.post("/api/items", { list: "shopping", name: `item ${i}`, status: "bought" })).json()).id);
+  // The session, the items, then the batch: one update and an event for each.
+  assert.equal(await cost(() => person.post("/api/items/move", { ids, to: "fridge" })), 2 + 1 + ids.length);
+  assert.equal(await cost(() => person.post("/api/items/delete", { ids })), 2 + 1 + ids.length);
 });
 
 test("an assistant's call is one lookup for the token plus the work", async () => {

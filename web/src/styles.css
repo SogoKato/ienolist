@@ -22,6 +22,12 @@
   --accent-soft-text: #7a5600;
   --danger: #a8213f;
   --shadow: 0 8px 24px rgb(43 37 33 / 0.12);
+  /* The notice after a move or a delete floats over the page: a surface a step up from it, a
+     hairline and a soft, wide shadow, its button a quiet fill. */
+  --notice-bg: #ffffff;
+  --notice-border: #e8e2d9;
+  --notice-shadow: 0 1px 2px rgb(43 37 33 / 0.06), 0 14px 36px -10px rgb(43 37 33 / 0.28);
+  --notice-action-bg: #f0ece5;
 
   --gutter: 20px;
   --control: 44px;
@@ -47,6 +53,10 @@
     --accent-soft-text: #f0d27a;
     --danger: #eea2b0;
     --shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+    --notice-bg: #35302c;
+    --notice-border: #49423d;
+    --notice-shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 16px 40px -10px rgb(0 0 0 / 0.7);
+    --notice-action-bg: #463f3a;
   }
 }
 
@@ -533,6 +543,176 @@ button.icon:active {
   color: var(--muted);
   font-size: 0.8125rem;
   letter-spacing: 0.04em;
+}
+
+/* At the ticked part's heading: one button that moves all of it, and a ▾ for a menu that hangs
+   from it, joined, as wide and as tall, holding deleting all of it. As tall as a chip, so it does
+   not outweigh the heading; in the words' own colour. */
+.split {
+  --split-height: 36px;
+  position: relative;
+}
+.split-face {
+  display: flex;
+  height: var(--split-height);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+.split.open .split-face {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+.split-face button,
+.split-menu button {
+  min-height: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 0.875rem;
+}
+.split-face button {
+  height: 100%;
+}
+/* Inside the clipped face a ring outside the button would be cut off. */
+.split-face button:focus-visible,
+.split-menu button:focus-visible {
+  outline-offset: -3px;
+}
+.split-main {
+  padding: 0 10px 0 14px;
+}
+.split-face .split-more {
+  position: relative;
+  width: 38px;
+  padding: 0 2px 0 0;
+  color: var(--muted);
+}
+.split-more::before {
+  content: "";
+  position: absolute;
+  top: 7px;
+  bottom: 7px;
+  left: 0;
+  width: 1px;
+  background: var(--line);
+}
+.split.open .split-more svg {
+  transform: rotate(180deg);
+}
+.split-menu {
+  position: absolute;
+  top: calc(100% - 1px);
+  left: 0;
+  right: 0;
+  z-index: 2;
+  border: 1px solid var(--line-strong);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--surface);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+  overflow: hidden;
+}
+.split-menu button {
+  justify-content: flex-start;
+  width: 100%;
+  height: calc(var(--split-height) - 2px);
+  padding: 0 14px;
+  text-align: left;
+}
+
+/* What was just moved or deleted, with the way to put it back, floating over the foot of the page
+   for a few seconds. As wide as its words, in one line if they fit; it rises in as it comes into focus, and
+   sinks away as it fades, without a bounce: it reports, it does not celebrate. */
+.notice-area {
+  position: fixed;
+  right: 0;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  padding: 0 12px;
+  pointer-events: none;
+}
+.notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 6px 6px 6px 16px;
+  border: 1px solid var(--notice-border);
+  border-radius: var(--radius-surface);
+  background: var(--notice-bg);
+  color: var(--text);
+  box-shadow: var(--notice-shadow);
+  font-size: 0.875rem;
+  /* Japanese brackets and kana set close, so more of the line fits. */
+  font-feature-settings: "palt";
+  pointer-events: auto;
+  animation: notice-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.notice.leaving {
+  animation: notice-out 200ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+    filter: blur(4px);
+  }
+}
+@keyframes notice-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    filter: blur(2px);
+  }
+}
+@keyframes notice-fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes notice-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .notice {
+    animation-name: notice-fade;
+  }
+  .notice.leaving {
+    animation-name: notice-fade-out;
+  }
+}
+.notice-text {
+  min-width: 0;
+  line-height: 1.45;
+}
+.notice-text > span {
+  display: inline-block;
+}
+.notice button,
+.notice button:active {
+  flex: none;
+  min-height: 0;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--notice-action-bg);
+  color: var(--text);
+  font-size: 0.8125rem;
+}
+@media (hover: hover) {
+  .notice button:hover:not(:disabled) {
+    background: var(--notice-action-bg);
+    filter: brightness(0.96);
+  }
 }
 
 .menu {

@@ -8,11 +8,13 @@ export class ApiError extends Error {
   }
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// `keepalive` lets the request finish after the page is left or the app is put away.
+export async function request<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
   const response = await fetch(path, {
     method,
     headers: body === undefined ? undefined : { "content-type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    keepalive,
   });
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
@@ -22,7 +24,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 
 export const api = {
   get: <T>(path: string) => request<T>("GET", path),
-  post: <T>(path: string, body: unknown = {}) => request<T>("POST", path, body),
+  post: <T>(path: string, body: unknown = {}, keepalive = false) => request<T>("POST", path, body, keepalive),
   patch: <T>(path: string, body: unknown) => request<T>("PATCH", path, body),
   delete: (path: string) => request<void>("DELETE", path),
 };

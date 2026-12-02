@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { atomically, type Db } from "../db/types.ts";
 import {
@@ -66,6 +66,10 @@ function checkNote(note: unknown): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
+// The most items moved or deleted at once. D1 binds at most 100 values to a statement, and
+// finding the items binds one per item, plus the household.
+export const AT_ONCE = 90;
+
 export type Deps = { now?: () => number; newId?: () => string };
 
 export function createItemService(db: Db, deps: Deps = {}) {
@@ -79,6 +83,21 @@ export function createItemService(db: Db, deps: Deps = {}) {
     if (!row) throw notFound();
     return row;
   }
+
+  // The household's items with these ids, in list order; not found unless every one is there.
+  async function findAll(actor: Actor, ids: string[]): Promise<Item[]> {
+    const unique = [...new Set(ids)];
+    if (unique.length === 0 || unique.length > AT_ONCE) throw invalid(`ids must name 1-${AT_ONCE} items`);
+    const rows = await db
+      .select()
+      .from(items)
+      .where(and(eq(items.householdId, actor.householdId), inArray(items.id, unique)))
+      .orderBy(asc(items.createdAt), asc(items.id));
+    if (rows.length !== unique.length) throw notFound();
+    return rows;
+  }
+  const scopedAll = (actor: Actor, rows: Item[]) =>
+    and(eq(items.householdId, actor.householdId), inArray(items.id, rows.map((r) => r.id)));
 
   const eventRow = (actor: Actor, item: Pick<Item, "id" | "name">, type: EventType, data?: unknown) =>
     db.insert(itemEvents).values({
@@ -96,6 +115,30 @@ export function createItemService(db: Db, deps: Deps = {}) {
 
   // The item change and its events are written in one atomic batch.
   const write = (statements: BatchItem<"sqlite">[]) => atomically(db, statements);
+
+  // Moves items to the other list, all or none: each keeps its row and history and takes the new
+  // list's initial status, or `status` when one is given (putting them back as they were, after
+  // an undo).
+  async function moveMany(actor: Actor, ids: string[], to: string, status?: string): Promise<Item[]> {
+    const target = checkList(to);
+    const nextStatus = status === undefined ? INITIAL_STATUS[target] : checkStatus(target, status);
+    const current = await findAll(actor, ids);
+    if (current.some((item) => item.list === target)) throw invalid(`Item is already on the ${target} list`);
+    const t = now();
+    const moved = current.map((item): Item => ({ ...item, list: target, status: nextStatus, updatedAt: t }));
+    await write([
+      db.update(items).set({ list: target, status: nextStatus, updatedAt: t }).where(scopedAll(actor, current)),
+      ...current.map((item, i) =>
+        eventRow(actor, moved[i], "moved", { from: { list: item.list, status: item.status }, to: { list: target, status: nextStatus } }),
+      ),
+    ]);
+    return moved;
+  }
+
+  async function deleteMany(actor: Actor, ids: string[]): Promise<void> {
+    const current = await findAll(actor, ids);
+    await write([db.delete(items).where(scopedAll(actor, current)), ...current.map((item) => eventRow(actor, item, "deleted"))]);
+  }
 
   return {
     async list(actor: Actor, filter: { list?: string; status?: string } = {}): Promise<Item[]> {
@@ -182,24 +225,13 @@ export function createItemService(db: Db, deps: Deps = {}) {
 
     // Moves the same row to the other list with that list's initial status.
     async move(actor: Actor, id: string, to: string): Promise<Item> {
-      const target = checkList(to);
-      const current = await find(actor, id);
-      if (current.list === target) throw invalid(`Item is already on the ${target} list`);
-      const next: Item = { ...current, list: target, status: INITIAL_STATUS[target], updatedAt: now() };
-      await write([
-        db.update(items).set({ list: next.list, status: next.status, updatedAt: next.updatedAt }).where(scoped(actor, id)),
-        eventRow(actor, next, "moved", {
-          from: { list: current.list, status: current.status },
-          to: { list: next.list, status: next.status },
-        }),
-      ]);
-      return next;
+      const [moved] = await moveMany(actor, [id], to);
+      return moved;
     },
+    moveMany,
 
-    async delete(actor: Actor, id: string): Promise<void> {
-      const current = await find(actor, id);
-      await write([db.delete(items).where(scoped(actor, id)), eventRow(actor, current, "deleted")]);
-    },
+    delete: (actor: Actor, id: string) => deleteMany(actor, [id]),
+    deleteMany,
 
     // Newest first.
     async events(actor: Actor, filter: { itemId?: string; since?: number; limit?: number } = {}): Promise<ItemEvent[]> {

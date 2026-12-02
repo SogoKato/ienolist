@@ -34,13 +34,17 @@ export function itemRoutes(auth: AuthService, items: ItemService, cookie: Sessio
     return c.json(itemJson(await items.update(actorOf(c.get("principal")), c.req.param("id"), body)));
   });
 
-  app.post("/items/:id/move", async (c) => {
-    const body = await readJson(c, z.object({ to: z.string() }));
-    return c.json(itemJson(await items.move(actorOf(c.get("principal")), c.req.param("id"), body.to)));
+  // Moving and deleting take several items at once, all or none: the ticked ones together, or one.
+  // A move can name the status they arrive in, to put them back as they were.
+  app.post("/items/move", async (c) => {
+    const body = await readJson(c, z.object({ ids: z.array(z.string()), to: z.string(), status: z.optional(z.string()) }));
+    const moved = await items.moveMany(actorOf(c.get("principal")), body.ids, body.to, body.status);
+    return c.json({ items: moved.map(itemJson) });
   });
 
-  app.delete("/items/:id", async (c) => {
-    await items.delete(actorOf(c.get("principal")), c.req.param("id"));
+  app.post("/items/delete", async (c) => {
+    const body = await readJson(c, z.object({ ids: z.array(z.string()) }));
+    await items.deleteMany(actorOf(c.get("principal")), body.ids);
     return c.body(null, 204);
   });
 
