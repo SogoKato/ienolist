@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { accessLabel, api, type Connection } from "../api";
 import { useSession } from "../session";
 import { LinkIcon, PhotoIcon } from "../icons";
+import { signedInLink } from "../links";
 import { Page } from "../ui";
 
 // Where an assistant connects: the MCP endpoint at the address the app is open at.
@@ -152,7 +153,7 @@ function Connect({ name }: { name: string }) {
       {!done && guide === "claude" && (
         <div className="invite">
           <p>開いた画面で「追加」を押し、続く「接続を許可しますか？」の画面で許可してください。</p>
-          <a className="button primary" href={claudeLink(name)} target="_blank" rel="noopener noreferrer">
+          <a className="button primary" {...signedInLink(claudeLink(name), navigator)}>
             Claude の追加画面を開く
           </a>
           <p className="muted">Claude のアプリからは、設定のコネクタで「カスタムコネクタを追加」を選び、名前に「{name}」、URL に次を入れても追加できます。</p>
@@ -166,10 +167,10 @@ function Connect({ name }: { name: string }) {
           <ol className="steps">
             <li>
               ChatGPT のプラグインの画面を開く
-              <a className="button primary" href="https://chatgpt.com/plugins" target="_blank" rel="noopener noreferrer">
+              <a className="button primary" {...signedInLink("https://chatgpt.com/plugins", navigator)}>
                 ChatGPT のプラグインを開く
               </a>
-              <span className="note">ChatGPT のアプリが開いたら、ブラウザで chatgpt.com/plugins を開き直してください。</span>
+              <span className="note">ChatGPT のアプリが開いたり、何も開かなかったりしたら、ブラウザで chatgpt.com/plugins を開いてください。</span>
             </li>
             <li>右上の「追加」から「カスタム MCP サーバーを追加」を選ぶ</li>
             <li>「名前」に「{name}」と入れる</li>
@@ -178,7 +179,7 @@ function Connect({ name }: { name: string }) {
               <McpUrl />
             </li>
             <li>「認証」は「OAuth」のまま。「理解したうえで続けます」にチェックして、「プラグインとして作成」を押す</li>
-            <li>「{name}に接続」を押し、続く「接続を許可しますか？」の画面で許可する</li>
+            <li>「{name} に進む」を押し、続く「接続を許可しますか？」の画面で許可する</li>
           </ol>
         </div>
       )}
