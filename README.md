@@ -38,10 +38,12 @@ Cloudflare の無料プラン（Workers と D1）で、1 家族の利用には�
 
 1. 上の **Deploy to Cloudflare** ボタンを押します。
 2. Cloudflare のセットアップ画面で、次を決めます。
-   - **Git account**: GitHub を選びます。あなたの GitHub に、このリポジトリの複製が作られます。
-   - **Project name**: 例 `ienolist`。リポジトリ、Worker、データベースの名前になり、アプリの URL は `https://ienolist.あなたのサブドメイン.workers.dev` になります（サブドメインは、ダッシュボードの「Workers & Pages」の右側に表示されています）。
-   - **D1 データベース**: 「Create new」のまま、新しく作ります。
+   - **Git account**: 初めてのときは「New GitHub connection」を押し、GitHub の画面で Cloudflare を許可してつなぎます。つないだあと「Select a repository」の画面に移ったら、そこでは選ばずに、もう一度上の **Deploy to Cloudflare** ボタンから開き直してください。つなぎ終わると、ここにあなたの GitHub のアカウントが出ます。あなたの GitHub に、このリポジトリの複製が作られます。
+   - **Create private Git repository**: チェックしたままで構いません。複製が非公開のリポジトリになります。
+   - **Project name**: 例 `ienolist`。リポジトリと Worker の名前になり、アプリの URL は `https://ienolist.あなたのサブドメイン.workers.dev` になります（サブドメインは、ダッシュボードの「Workers & Pages」の右側に表示されています）。
+   - **D1 データベース**: 「Create new」のまま、新しく作ります。その下の「Name your D1 Database」は Project name と同じ名前にします。Project name を変えても、こちらは自動では変わりません。
    - **`SETUP_TOKEN`**: 最初の管理者を作るときの合言葉です。長めの文字列にして、控えておいてください。
+   - **Build command / Deploy command**: 入っているままにします。
    - **Enable Preview builds**: オフにします。オンのままだと、`main` 以外のブランチへの push でプレビュー版がデプロイされ、同じデータベースを使うためです。
 3. 「Deploy」を押し、終わったら表示された URL を開きます。データベースの準備は、最初のアクセスで自動的に行われます。
 4. 「最初の設定」に進みます。
@@ -69,6 +71,8 @@ pnpm run deploy
 ### 1 つのアカウントに複数の家を建てる
 
 実家用などに、もう 1 つ建てる場合は、Worker とデータベースを別の名前にします。同じ名前のままデプロイすると、上書きしたり同じデータベースを共有したりしてしまいます。
+
+ボタンなら、Project name と「Name your D1 Database」の両方を、1 軒目と違う名前（例 `ienolist-parents`）にするだけです。手でデプロイする場合は、設定ファイルを分けます。
 
 ```sh
 cp wrangler.jsonc wrangler.parents.jsonc   # wrangler.*.jsonc は Git の管理外
@@ -102,13 +106,22 @@ pnpm build && npx wrangler deploy -c wrangler.parents.jsonc
 
 新しい版は [Releases](https://github.com/SogoKato/ienolist/releases) で公開します。リポジトリの「Watch」→「Custom」→「Releases」を選ぶと、公開のたびに GitHub から通知が届きます。データベースの変更は、新しい版の最初のアクセスで自動的に当たるので、コードを入れ替えるだけで更新できます。
 
-**ボタンでデプロイした場合**、あなたの GitHub のリポジトリに変更を取り込むと、Cloudflare が自動でデプロイします。
+**ボタンでデプロイした場合**、あなたの GitHub のリポジトリに変更を取り込むと、Cloudflare が自動でデプロイします。ボタンが作るリポジトリは、ファイルの複製で、このリポジトリと履歴がつながっていません。初めて更新するときに、一度だけつなぎます。
 
 ```sh
-git clone https://github.com/<あなた>/ienolist.git
-cd ienolist
+git clone https://github.com/<あなた>/<リポジトリ>.git
+cd <リポジトリ>
 git remote add upstream https://github.com/SogoKato/ienolist.git
-git pull upstream main
+git fetch upstream --tags
+# 初めてのときだけ。作ったときの版（package.json の "version" に v を付けたもの）を、取り込み済みとして記録します。ファイルは変わりません
+git merge -s ours --allow-unrelated-histories -m "Follow upstream" v0.2.1
+```
+
+それからは、更新のたびに次を行います。`package.json` と `wrangler.jsonc` の名前やデータベースの ID は、あなたの値のまま残ります。
+
+```sh
+git fetch upstream --tags
+git merge upstream/main
 git push
 ```
 
