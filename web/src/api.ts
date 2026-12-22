@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // The web API, as the browser uses it: JSON over fetch, with the session in a cookie.
 
 export class ApiError extends Error {
@@ -9,13 +10,18 @@ export class ApiError extends Error {
 }
 
 // `keepalive` lets the request finish after the page is left or the app is put away.
+// The demo build (pnpm build:demo) answers in the page itself, from demo/server.ts; other builds
+// leave that out.
 export async function request<T>(method: string, path: string, body?: unknown, keepalive = false): Promise<T> {
-  const response = await fetch(path, {
-    method,
-    headers: body === undefined ? undefined : { "content-type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    keepalive,
-  });
+  const response =
+    import.meta.env.MODE === "demo"
+      ? (await import("./demo/server")).respond(method, path, body)
+      : await fetch(path, {
+          method,
+          headers: body === undefined ? undefined : { "content-type": "application/json" },
+          body: body === undefined ? undefined : JSON.stringify(body),
+          keepalive,
+        });
   if (response.status === 204) return undefined as T;
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new ApiError(response.status, typeof data?.error === "string" ? data.error : `エラーが発生しました (${response.status})`);

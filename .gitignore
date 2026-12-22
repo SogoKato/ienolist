@@ -14,3 +14,4 @@ test-results/
 playwright-report/
 dist/
 wrangler.*.jsonc
+!wrangler.demo.jsonc

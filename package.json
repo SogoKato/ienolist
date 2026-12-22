@@ -17,6 +17,8 @@
     "deploy": "wrangler deploy",
     "e2e": "node scripts/e2e.ts",
     "build": "vite build --config web/vite.config.ts",
+    "build:demo": "vite build --config web/vite.demo.config.ts",
+    "preview:demo": "vite preview --config web/vite.demo.config.ts",
     "dev:web": "vite --config web/vite.config.ts",
     "test:browser": "playwright test"
   },

@@ -1,0 +1,18 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // The demo (web/vite.demo.config.ts) at its own address: static files only, with no Worker script,
+  // database or secrets. `wrangler deploy -c wrangler.demo.jsonc` builds and deploys it; the app
+  // itself is wrangler.jsonc, which the Deploy to Cloudflare button uses.
+  "name": "ienolist-demo",
+  "compatibility_date": "2026-09-01",
+  "build": { "command": "pnpm build:demo" },
+  "assets": {
+    "directory": "dist/demo",
+    // /recipes and the rest are the app's own addresses: reloaded, they open the app.
+    "not_found_handling": "single-page-application"
+  },
+  "routes": [{ "pattern": "ienolist-demo.sogo.dev", "custom_domain": true }],
+  // Only there, not at the account's workers.dev addresses.
+  "workers_dev": false,
+  "preview_urls": false
+}

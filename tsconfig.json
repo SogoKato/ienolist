@@ -13,5 +13,5 @@
     "allowImportingTsExtensions": true,
     "resolveJsonModule": true
   },
-  "include": ["src", "scripts", "drizzle.config.ts", "web/vite.config.ts", "web/src/**/*.test.ts"]
+  "include": ["src", "scripts", "drizzle.config.ts", "web/vite.config.ts", "web/vite.demo.config.ts", "web/src/**/*.test.ts"]
 }
