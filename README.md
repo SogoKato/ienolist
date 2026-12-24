@@ -39,7 +39,7 @@ Cloudflare の無料プラン（Workers と D1）で、1 家族の利用には�
 1. 上の **Deploy to Cloudflare** ボタンを押します。
 2. Cloudflare のセットアップ画面で、次を決めます。
    - **Git account**: 初めてのときは「New GitHub connection」を押し、GitHub の画面で Cloudflare を許可してつなぎます。つないだあと「Select a repository」の画面に移ったら、そこでは選ばずに、もう一度上の **Deploy to Cloudflare** ボタンから開き直してください。つなぎ終わると、ここにあなたの GitHub のアカウントが出ます。あなたの GitHub に、このリポジトリの複製が作られます。
-   - **Create private Git repository**: チェックしたままで構いません。複製が非公開のリポジトリになります。
+   - **Create private Git repository**: チェックを付けます（最初は付いていません）。複製が非公開のリポジトリになります。
    - **Project name**: 例 `ienolist`。リポジトリと Worker の名前になり、アプリの URL は `https://ienolist.あなたのサブドメイン.workers.dev` になります（サブドメインは、ダッシュボードの「Workers & Pages」の右側に表示されています）。
    - **D1 データベース**: 「Create new」のまま、新しく作ります。その下の「Name your D1 Database」は Project name と同じ名前にします。Project name を変えても、こちらは自動では変わりません。
    - **`SETUP_TOKEN`**: 最初の管理者を作るときの合言葉です。長めの文字列にして、控えておいてください。
